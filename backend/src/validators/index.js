@@ -81,6 +81,50 @@ export const authRules = {
     body('email').isString().withMessage('email is required.').bail().trim().isLength({ min: 3, max: 120 }).withMessage('email is invalid.').bail().isEmail().withMessage('Enter a valid e-mail address.'),
     body('password').isString().withMessage('password is required.').bail().isLength({ min: 8, max: 200 }).withMessage('password must be at least 8 characters.'),
   ],
+  register: [
+    body('role').isIn(STAFF_ROLES).withMessage(`role must be one of ${STAFF_ROLES.join(', ')}.`),
+    nameRule('fullName', 100),
+    emailRule('email', false),
+    body('phone').optional({ values: 'falsy' }).isString().bail().trim().matches(PHONE_RE).withMessage('phone must be 7 to 20 digits; +, spaces and hyphens are allowed.'),
+    passwordRule('password'),
+    body('confirmPassword')
+      .isString()
+      .withMessage('confirmPassword is required.')
+      .bail()
+      .custom((value, { req }) => {
+        if (value !== req.body.password) throw new Error('Passwords do not match.');
+        return true;
+      }),
+    body('departmentId')
+      .if(body('role').equals('DOCTOR'))
+      .isInt({ min: 1, max: 65535 })
+      .withMessage('Please select a valid department for Doctor registration.')
+      .toInt(),
+    body('specialization')
+      .if(body('role').equals('DOCTOR'))
+      .isString()
+      .withMessage('specialization is required for Doctor registration.')
+      .bail()
+      .trim()
+      .isLength({ min: 2, max: 120 })
+      .withMessage('specialization must be 2 to 120 characters.'),
+    body('licenseNumber')
+      .if(body('role').equals('DOCTOR'))
+      .isString()
+      .withMessage('licenseNumber is required for Doctor registration.')
+      .bail()
+      .trim()
+      .isLength({ min: 2, max: 40 })
+      .withMessage('licenseNumber must be 2 to 40 characters.'),
+    body('roomNumber')
+      .if(body('role').equals('DOCTOR'))
+      .optional({ values: 'falsy' })
+      .isString()
+      .bail()
+      .trim()
+      .isLength({ max: 16 })
+      .withMessage('roomNumber must be at most 16 characters.'),
+  ],
 };
 
 // ---------------------------------------------------------------- patients

@@ -513,6 +513,56 @@ body {
   font-size: 1.02rem;
 }
 
+/* ----------------------------------------------------------- Role Portals */
+.mqh-portal-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 1.1rem;
+  padding: 1.6rem 1.4rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.mqh-portal-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--g-400);
+  box-shadow: var(--shadow-md);
+}
+.mqh-portal-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 0.85rem;
+  background: linear-gradient(135deg, var(--g-100), var(--g-200));
+  color: var(--g-700);
+  display: grid;
+  place-items: center;
+  font-size: 1.4rem;
+  margin-bottom: 1.05rem;
+}
+.mqh-portal-card h3 {
+  font-size: 1.12rem;
+  font-weight: 750;
+  color: var(--g-950);
+  margin-bottom: 0.45rem;
+}
+.mqh-portal-card p {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin-bottom: 1.25rem;
+  flex: 1;
+}
+.mqh-portal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem;
+}
+.mqh-portal-actions .btn {
+  padding: 0.48rem 0.7rem;
+  font-size: 0.86rem;
+}
+
 /* ----------------------------------------------------------- About */
 .mqh-about-media {
   position: relative;

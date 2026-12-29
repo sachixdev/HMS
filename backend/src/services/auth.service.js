@@ -2,8 +2,11 @@
 // Bearer token issuance and revocation are handled by auth-token.service.
 import bcrypt from 'bcryptjs';
 import { withTransaction } from '../config/database.js';
+import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import * as userRepo from '../repositories/user.repo.js';
+import * as doctorRepo from '../repositories/doctor.repo.js';
+import * as departmentRepo from '../repositories/department.repo.js';
 import * as auditService from './audit.service.js';
 
 let dummyHash = null;
@@ -78,6 +81,69 @@ export async function logout(userId, meta = {}) {
   } catch {
     // Logout must still clear the session if audit writing fails.
   }
+}
+
+export async function register(input, meta = {}) {
+  const roleName = String(input.role || '').trim().toUpperCase();
+  const fullName = String(input.fullName || '').trim().replace(/\s+/g, ' ');
+  const email = String(input.email || '').trim().toLowerCase();
+  const phone = input.phone ? String(input.phone).trim() : null;
+  const passwordHash = await bcrypt.hash(String(input.password), env.bcryptRounds);
+
+  const userId = await withTransaction(async (conn) => {
+    if (await userRepo.emailExists(email)) {
+      throw new ApiError(409, 'DUPLICATE_RECORD', 'An account with this e-mail address already exists.');
+    }
+    const role = await userRepo.findRoleByName(roleName);
+    if (!role) throw ApiError.badRequest('Selected role is not available.');
+
+    let doctorPayload = null;
+    if (roleName === 'DOCTOR') {
+      const departmentId = Number(input.departmentId);
+      const dept = await departmentRepo.findById(departmentId);
+      if (!dept || !dept.is_active) {
+        throw ApiError.badRequest('Selected department was not found or is inactive.');
+      }
+      const licenseNumber = String(input.licenseNumber || '').trim();
+      if (await doctorRepo.licenseExists(licenseNumber)) {
+        throw new ApiError(409, 'DUPLICATE_RECORD', 'A doctor with this license number already exists.');
+      }
+      doctorPayload = {
+        departmentId,
+        specialization: String(input.specialization || '').trim().replace(/\s+/g, ' '),
+        licenseNumber,
+        roomNumber: input.roomNumber ? String(input.roomNumber).trim() : null,
+        isAvailable: true,
+      };
+    }
+
+    const newUserId = await userRepo.create(conn, {
+      roleId: role.id,
+      fullName,
+      email,
+      passwordHash,
+      phone,
+    });
+
+    if (doctorPayload) {
+      await doctorRepo.create(conn, { userId: newUserId, ...doctorPayload });
+    }
+
+    await auditService.record(conn, {
+      userId: newUserId,
+      action: 'USER_REGISTERED',
+      entityType: 'USER',
+      entityId: String(newUserId),
+      description: `Self-registered ${roleName} account ${email}`,
+      metadata: { userId: newUserId, role: roleName },
+      ipAddress: meta.ip,
+    });
+
+    return newUserId;
+  });
+
+  const user = await userRepo.findAuthUserById(userId);
+  return toAuthUser(user);
 }
 
 export async function getProfile(userId) {

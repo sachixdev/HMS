@@ -27,6 +27,17 @@ export async function logout(req, res, next) {
   }
 }
 
+/** POST /api/auth/register */
+export async function register(req, res, next) {
+  try {
+    const user = await authService.register(req.body, { ip: req.ip });
+    const accessToken = await authTokenService.issue(user.id);
+    sendSuccess(res, { status: 201, message: 'Account created successfully.', data: { user, accessToken } });
+  } catch (err) {
+    next(err);
+  }
+}
+
 /** GET /api/auth/me */
 export async function me(req, res, next) {
   try {

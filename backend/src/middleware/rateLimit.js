@@ -37,3 +37,13 @@ export const apiRateLimiter = rateLimit({
   keyGenerator: (req) => `api:${ipKeyGenerator(req.ip)}`,
   handler: reject('Too many requests. Please slow down.'),
 });
+
+export const registerRateLimiter = rateLimit({
+  windowMs: env.rateLimit.loginWindowMs,
+  limit: env.rateLimit.loginMax,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  validate: false,
+  keyGenerator: (req) => `register:${ipKeyGenerator(req.ip)}`,
+  handler: reject('Too many registration attempts. Please wait and try again.'),
+});

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account • MediQueue</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme-init.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#register-form">Skip to registration form</a>
+  <div class="mq-login-hero">
+    <section class="mq-login-brand flex-fill" aria-labelledby="register-hero-title">
+      <div class="d-flex align-items-center gap-2 mb-4">
+        <span class="mq-brand-mark"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i></span>
+        <span class="fw-bold fs-5">MediQueue</span>
+      </div>
+      <h1 id="register-hero-title">Join Your Hospital<br>Priority Queue Workspace</h1>
+      <p class="lead mt-3 mb-4 opacity-75">
+        Register for the role you need — Doctor, Nurse, Receptionist, or Administrator —
+        with instant access to MediQueue's green-and-white clinical portal.
+      </p>
+      <div class="mq-login-feature-list">
+        <div class="mq-login-feature"><i class="bi bi-heart-pulse" aria-hidden="true"></i><span><strong>Doctor:</strong> Manage consultations, call next, &amp; update priority</span></div>
+        <div class="mq-login-feature"><i class="bi bi-bandaid" aria-hidden="true"></i><span><strong>Nurse:</strong> Triage priority assessment &amp; live queue support</span></div>
+        <div class="mq-login-feature"><i class="bi bi-person-vcard" aria-hidden="true"></i><span><strong>Receptionist:</strong> Patients, appointments &amp; token check-in</span></div>
+        <div class="mq-login-feature"><i class="bi bi-shield-lock" aria-hidden="true"></i><span><strong>Administrator:</strong> Departments, staff accounts, reports &amp; audits</span></div>
+      </div>
+    </section>
+
+    <section class="mq-login-panel flex-fill" aria-labelledby="register-title">
+      <div class="mq-login-card mq-register-card">
+        <div id="register-role-badge" class="mq-auth-role-badge d-none"></div>
+        <h2 class="h3 fw-bold mb-1" id="register-title">Create staff account</h2>
+        <p class="text-body-secondary mb-3">Choose your role and enter your required details.</p>
+
+        <div id="register-alert" class="alert alert-danger d-none" role="alert" aria-live="assertive"></div>
+        <div id="register-success" class="alert alert-success d-none" role="status" aria-live="polite"></div>
+
+        <form id="register-form" novalidate>
+          <!-- Role Selection -->
+          <div class="mb-3">
+            <label class="form-label" id="role-group-label">Select role <span class="text-danger">*</span></label>
+            <div class="mq-role-grid" role="radiogroup" aria-labelledby="role-group-label">
+              <label class="mq-role-option" data-role-card="DOCTOR">
+                <input type="radio" name="role" value="DOCTOR">
+                <i class="bi bi-heart-pulse" aria-hidden="true"></i>
+                <span><strong>Doctor</strong><small>Clinical &amp; priority</small></span>
+              </label>
+              <label class="mq-role-option" data-role-card="NURSE">
+                <input type="radio" name="role" value="NURSE">
+                <i class="bi bi-bandaid" aria-hidden="true"></i>
+                <span><strong>Nurse</strong><small>Triage &amp; support</small></span>
+              </label>
+              <label class="mq-role-option is-selected" data-role-card="RECEPTIONIST">
+                <input type="radio" name="role" value="RECEPTIONIST" checked>
+                <i class="bi bi-person-vcard" aria-hidden="true"></i>
+                <span><strong>Receptionist</strong><small>Front desk &amp; tokens</small></span>
+              </label>
+              <label class="mq-role-option" data-role-card="ADMIN">
+                <input type="radio" name="role" value="ADMIN">
+                <i class="bi bi-shield-lock" aria-hidden="true"></i>
+                <span><strong>Administrator</strong><small>System &amp; audit</small></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label" for="reg-name">Full name <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-person" aria-hidden="true"></i></span>
+                <input type="text" class="form-control" id="reg-name" name="fullName" required minlength="2" maxlength="100" autocomplete="name" placeholder="Dr. Ananya Rao">
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="reg-email">E-mail address <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-envelope" aria-hidden="true"></i></span>
+                <input type="email" class="form-control" id="reg-email" name="email" required maxlength="120" autocomplete="email" placeholder="name@hospital.org">
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="reg-phone">Phone number <small class="text-body-secondary fw-normal">(optional)</small></label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-telephone" aria-hidden="true"></i></span>
+                <input type="tel" class="form-control" id="reg-phone" name="phone" maxlength="20" autocomplete="tel" placeholder="+91 98765 43210">
+              </div>
+            </div>
+
+            <!-- Doctor-only required fields -->
+            <div class="col-12 d-none" id="doctor-fields">
+              <div class="mq-doctor-box">
+                <div class="small fw-semibold text-primary mb-2">
+                  <i class="bi bi-clipboard2-pulse me-1" aria-hidden="true"></i>Doctor profile details
+                </div>
+                <div class="row g-3">
+                  <div class="col-12">
+                    <label class="form-label" for="reg-department">Department <span class="text-danger">*</span></label>
+                    <select class="form-select" id="reg-department" name="departmentId">
+                      <option value="">Loading departments…</option>
+                    </select>
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="reg-specialization">Specialization <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="reg-specialization" name="specialization" maxlength="120" placeholder="Cardiology">
+                  </div>
+                  <div class="col-md-6">
+                    <label class="form-label" for="reg-license">License number <span class="text-danger">*</span></label>
+                    <input type="text" class="form-control" id="reg-license" name="licenseNumber" maxlength="40" placeholder="MED-2026-0142">
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label" for="reg-room">Room number <small class="text-body-secondary fw-normal">(optional)</small></label>
+                    <input type="text" class="form-control" id="reg-room" name="roomNumber" maxlength="16" placeholder="C-204">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="reg-password">Password <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-lock" aria-hidden="true"></i></span>
+                <input type="password" class="form-control" id="reg-password" name="password" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="Min. 8 chars">
+                <button class="btn btn-outline-secondary" type="button" id="toggle-reg-password" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
+              </div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label" for="reg-confirm">Confirm password <span class="text-danger">*</span></label>
+              <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-lock-fill" aria-hidden="true"></i></span>
+                <input type="password" class="form-control" id="reg-confirm" name="confirmPassword" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="Re-enter password">
+              </div>
+            </div>
+
+            <div class="col-12">
+              <div class="form-text mt-0">
+                <i class="bi bi-info-circle me-1" aria-hidden="true"></i>Password must be 8–72 characters with at least one letter and one digit.
+              </div>
+            </div>
+
+            <div class="col-12">
+              <button type="submit" class="btn btn-primary w-100 py-2" id="register-submit">
+                <i class="bi bi-person-plus me-1" aria-hidden="true"></i>Create account
+              </button>
+            </div>
+          </div>
+        </form>
+
+        <div class="mt-3 text-center small">
+          <span class="text-body-secondary">Already have an account?</span>
+          <a id="register-login-link" href="/login.html" class="link-primary fw-semibold text-decoration-none ms-1">Sign in</a>
+        </div>
+
+        <div class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <a href="/index.html" class="small link-secondary text-decoration-none fw-medium"><i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to home</a>
+          <a href="/display.html" class="small link-primary text-decoration-none fw-medium"><i class="bi bi-tv me-1" aria-hidden="true"></i>Public live token display</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/js/register.js" type="module"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@ const router = Router();
 
 router.use(publicRateLimiter);
 router.get('/display', publicController.display);
+router.get('/departments', publicController.departments);
 router.get('/departments/:code', publicController.department);
 
 export default router;

@@ -135,6 +135,15 @@ export const api = {
     setAccessToken(data?.accessToken);
     return data?.user;
   },
+  async register(payload) {
+    const data = await request('/api/auth/register', {
+      method: 'POST',
+      body: payload,
+      skipAuthRedirect: true,
+    });
+    setAccessToken(data?.accessToken);
+    return data?.user;
+  },
   async logout() {
     try {
       await request('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
