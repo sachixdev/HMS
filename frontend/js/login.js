@@ -12,6 +12,7 @@ const roleBadge = $('#login-role-badge');
 const registerLink = $('#login-register-link');
 
 const ROLE_META = {
+  PATIENT: { label: 'Patient Portal', icon: 'bi-person-heart' },
   DOCTOR: { label: 'Doctor Portal', icon: 'bi-heart-pulse' },
   NURSE: { label: 'Nurse Portal', icon: 'bi-bandaid' },
   RECEPTIONIST: { label: 'Receptionist Portal', icon: 'bi-person-vcard' },
@@ -79,7 +80,11 @@ form.addEventListener('submit', async (event) => {
 (async () => {
   try {
     const user = await api.me();
-    if (user) window.location.replace(safeNext() || ROLE_HOME[user.role] || '/dashboard.html');
+    if (user) {
+      const fallback = ROLE_HOME[user.role] || '/display.html';
+      const target = user.role === 'PATIENT' ? fallback : safeNext() || fallback;
+      window.location.replace(target);
+    }
   } catch {
     /* not signed in */
   }

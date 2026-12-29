@@ -40,8 +40,8 @@ const NAV = [
   },
 ];
 
-export const ROLE_LABELS = { ADMIN: 'Administrator', RECEPTIONIST: 'Receptionist', DOCTOR: 'Doctor', NURSE: 'Nurse' };
-export const ROLE_HOME = { ADMIN: '/dashboard.html', RECEPTIONIST: '/dashboard.html', DOCTOR: '/queue.html', NURSE: '/queue.html' };
+export const ROLE_LABELS = { ADMIN: 'Administrator', RECEPTIONIST: 'Receptionist', DOCTOR: 'Doctor', NURSE: 'Nurse', PATIENT: 'Patient' };
+export const ROLE_HOME = { ADMIN: '/dashboard.html', RECEPTIONIST: '/dashboard.html', DOCTOR: '/queue.html', NURSE: '/queue.html', PATIENT: '/display.html' };
 
 // ------------------------------------------------------------------ helpers
 export const $ = (selector, root = document) => root.querySelector(selector);
@@ -533,6 +533,7 @@ export function roleBadge(role) {
     RECEPTIONIST: 'mq-role-pill mq-role-reception',
     DOCTOR: 'mq-role-pill mq-role-doctor',
     NURSE: 'mq-role-pill mq-role-nurse',
+    PATIENT: 'mq-role-pill mq-role-patient',
   };
   return `<span class="${colors[role] || 'mq-role-pill mq-role-reception'}">${escapeHtml(ROLE_LABELS[role] || role)}</span>`;
 }

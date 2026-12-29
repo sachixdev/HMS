@@ -17,6 +17,7 @@ const toggleBtn = $('#toggle-reg-password');
 const passwordInput = $('#reg-password');
 
 const ROLE_META = {
+  PATIENT: { label: 'Patient Registration', icon: 'bi-person-heart' },
   DOCTOR: { label: 'Doctor Registration', icon: 'bi-heart-pulse' },
   NURSE: { label: 'Nurse Registration', icon: 'bi-bandaid' },
   RECEPTIONIST: { label: 'Receptionist Registration', icon: 'bi-person-vcard' },
@@ -34,7 +35,7 @@ function showError(message) {
 
 function getSelectedRole() {
   const checked = form.querySelector('input[name="role"]:checked');
-  return checked ? checked.value : 'RECEPTIONIST';
+  return checked ? checked.value : 'PATIENT';
 }
 
 async function loadDepartments() {
@@ -91,7 +92,7 @@ toggleBtn.addEventListener('click', () => {
 
 // Pre-select role from URL query (?role=DOCTOR etc.)
 const initialRole = new URLSearchParams(window.location.search).get('role')?.toUpperCase();
-syncRoleUI(initialRole && ROLE_META[initialRole] ? initialRole : 'RECEPTIONIST');
+syncRoleUI(initialRole && ROLE_META[initialRole] ? initialRole : 'PATIENT');
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();

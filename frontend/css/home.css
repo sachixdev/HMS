@@ -166,6 +166,17 @@ body {
   text-decoration: none;
   color: var(--text);
 }
+.mqh-brand-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 0.7rem;
+  display: block;
+  box-shadow: 0 8px 18px -8px rgba(15, 122, 77, 0.55);
+  transition: transform 0.2s ease;
+}
+.mqh-brand:hover .mqh-brand-logo {
+  transform: scale(1.06);
+}
 .mqh-brand-mark {
   width: 40px;
   height: 40px;
@@ -232,9 +243,11 @@ body {
   position: relative;
   padding: 4.5rem 0 5rem;
   background:
-    radial-gradient(circle at 88% 18%, rgba(22, 163, 102, 0.13), transparent 40%),
-    radial-gradient(circle at 6% 85%, rgba(199, 235, 215, 0.42), transparent 36%),
+    radial-gradient(circle at 88% 18%, rgba(22, 163, 102, 0.14), transparent 40%),
+    radial-gradient(circle at 6% 85%, rgba(199, 235, 215, 0.48), transparent 36%),
+    radial-gradient(rgba(15, 122, 77, 0.08) 1px, transparent 1px),
     var(--surface);
+  background-size: auto, auto, 26px 26px, auto;
   overflow: hidden;
 }
 
@@ -438,6 +451,27 @@ body {
 .mqh-dot-mod { background: #d97706; }
 .mqh-dot-routine { background: var(--g-500); }
 
+.mqh-shimmer-track {
+  margin-top: 0.65rem;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--g-100);
+  overflow: hidden;
+}
+.mqh-shimmer-bar {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--g-400), var(--g-600));
+  animation: mqh-shimmer 2.6s ease-in-out infinite;
+}
+@keyframes mqh-shimmer {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(150%); }
+  100% { transform: translateX(260%); }
+}
+
 /* ----------------------------------------------------------- Strip */
 .mqh-strip {
   background: var(--g-50);
@@ -514,16 +548,56 @@ body {
 }
 
 /* ----------------------------------------------------------- Role Portals */
+.mqh-portal-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1.1rem;
+}
 .mqh-portal-card {
+  position: relative;
   background: #fff;
   border: 1px solid var(--border);
   border-radius: 1.1rem;
-  padding: 1.6rem 1.4rem;
+  padding: 1.5rem 1.25rem;
   height: 100%;
   display: flex;
   flex-direction: column;
   box-shadow: var(--shadow-sm);
   transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.mqh-portal-featured {
+  border-color: var(--g-400);
+  background: linear-gradient(180deg, #ffffff 0%, #f3faf6 100%);
+  box-shadow: 0 12px 28px -16px rgba(15, 122, 77, 0.35);
+}
+.mqh-portal-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--g-100);
+  color: var(--g-800);
+  border: 1px solid var(--g-200);
+}
+@media (max-width: 1199.98px) {
+  .mqh-portal-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767.98px) {
+  .mqh-portal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 479.98px) {
+  .mqh-portal-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .mqh-portal-card:hover {
   transform: translateY(-4px);
@@ -984,6 +1058,52 @@ body {
 .mqh-footer-dot.is-offline {
   color: #f59e0b;
 }
+/* Social media icons & copyright line */
+.mqh-social-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+.mqh-social-links a {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #e7f6ee;
+  display: grid;
+  place-items: center;
+  font-size: 1rem;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.2s ease;
+}
+.mqh-social-links a:hover,
+.mqh-social-links a:focus-visible {
+  background: var(--g-500);
+  border-color: var(--g-400);
+  color: #fff;
+  transform: translateY(-3px);
+}
+.mqh-copyright {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.mqh-made-with {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.72);
+}
+.mqh-footer-heart {
+  color: #6ee7a8;
+  font-size: 0.72rem;
+  margin: 0 0.15rem;
+  animation: mqh-pulse-heart 2s ease-in-out infinite;
+}
+@keyframes mqh-pulse-heart {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+}
+
 .mqh-footer-bottom {
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   padding-top: 1.4rem;

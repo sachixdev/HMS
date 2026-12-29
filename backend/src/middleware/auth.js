@@ -4,6 +4,7 @@ import { ApiError } from '../utils/ApiError.js';
 import * as authTokenService from '../services/auth-token.service.js';
 
 export const STAFF_ROLES = Object.freeze(['ADMIN', 'RECEPTIONIST', 'DOCTOR', 'NURSE']);
+export const ALL_ROLES = Object.freeze([...STAFF_ROLES, 'PATIENT']);
 export const CLINICAL_ROLES = Object.freeze(['DOCTOR', 'NURSE']);
 
 function getBearerToken(req) {

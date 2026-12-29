@@ -12,6 +12,7 @@ const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'UNKNOWN
 const RECORD_TYPES = ['CONSULTATION_NOTE', 'DIAGNOSIS', 'PRESCRIPTION', 'LAB_RESULT', 'VITALS'];
 const APPOINTMENT_STATUSES = ['BOOKED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
 const STAFF_ROLES = ['ADMIN', 'RECEPTIONIST', 'DOCTOR', 'NURSE'];
+const ALL_ROLES = [...STAFF_ROLES, 'PATIENT'];
 
 const validDate = (value) => {
   if (typeof value !== 'string' || !DATE_RE.test(value)) return false;
@@ -82,7 +83,7 @@ export const authRules = {
     body('password').isString().withMessage('password is required.').bail().isLength({ min: 8, max: 200 }).withMessage('password must be at least 8 characters.'),
   ],
   register: [
-    body('role').isIn(STAFF_ROLES).withMessage(`role must be one of ${STAFF_ROLES.join(', ')}.`),
+    body('role').isIn(ALL_ROLES).withMessage(`role must be one of ${ALL_ROLES.join(', ')}.`),
     nameRule('fullName', 100),
     emailRule('email', false),
     body('phone').optional({ values: 'falsy' }).isString().bail().trim().matches(PHONE_RE).withMessage('phone must be 7 to 20 digits; +, spaces and hyphens are allowed.'),

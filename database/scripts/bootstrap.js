@@ -38,6 +38,7 @@ const ROLES = [
   ['RECEPTIONIST', 'Patient registration, appointments, check-in and token generation'],
   ['DOCTOR', 'Consultations, clinical notes and clinician-assigned priorities'],
   ['NURSE', 'Clinical staff: priority assessment and queue support under supervision'],
+  ['PATIENT', 'Patient self-service portal: view live priority queue and token display'],
 ];
 
 const PRIORITY_LEVELS = [

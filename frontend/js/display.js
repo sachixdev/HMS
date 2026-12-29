@@ -2,6 +2,8 @@
 // token numbers, priority levels and room labels. No patient or staff details.
 // Socket.IO pushes updates through the public room; a polling fallback runs
 // whenever the live connection is lost.
+import { api, getAccessToken } from './api.js';
+
 const POLL_MS = 8000;
 const RESYNC_MS = 30000;
 
@@ -201,6 +203,38 @@ function setupSocket() {
     });
   }
 }
+
+// Optional signed-in user bar (patients stay on this live queue page)
+(async () => {
+  if (!getAccessToken()) return;
+  try {
+    const user = await api.me();
+    if (!user) return;
+    const pill = document.getElementById('display-user-pill');
+    const loginLink = document.getElementById('display-login-link');
+    const logoutBtn = document.getElementById('display-logout-btn');
+    const dashLink = document.getElementById('display-dashboard-link');
+    if (pill) {
+      pill.textContent = `${user.fullName} · ${user.role === 'PATIENT' ? 'Patient' : user.role}`;
+      pill.classList.remove('d-none');
+    }
+    if (loginLink) loginLink.classList.add('d-none');
+    if (dashLink && user.role !== 'PATIENT') dashLink.classList.remove('d-none');
+    if (logoutBtn) {
+      logoutBtn.classList.remove('d-none');
+      logoutBtn.addEventListener('click', async () => {
+        try {
+          await api.logout();
+        } catch {
+          /* ignore */
+        }
+        window.location.replace('/login.html');
+      });
+    }
+  } catch {
+    /* keep public display open */
+  }
+})();
 
 // Start
 tickClock();

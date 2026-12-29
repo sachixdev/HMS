@@ -126,6 +126,25 @@ if (yearEl) yearEl.textContent = String(new Date().getFullYear());
   }
 })();
 
+// Quiet live active department count (public, cookie-free, no-store)
+(async () => {
+  const deptEl = document.getElementById('live-dept-count');
+  if (!deptEl) return;
+  try {
+    const res = await fetch('/api/public/departments', {
+      headers: { Accept: 'application/json' },
+      credentials: 'omit',
+      cache: 'no-store',
+    });
+    const body = await res.json().catch(() => null);
+    const count = body?.data?.departments?.length;
+    if (res.ok && Number.isFinite(count) && count > 0) deptEl.textContent = String(count);
+    else deptEl.textContent = '6+';
+  } catch {
+    deptEl.textContent = '6+';
+  }
+})();
+
 // Contact form validation + confirmation message (no patient data sent)
 const contactForm = document.getElementById('contact-form');
 const feedback = document.getElementById('contact-feedback');
