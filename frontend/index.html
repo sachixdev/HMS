@@ -3,77 +3,573 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in • MediQueue</title>
+  <title>MediQueue • Hospital Priority Management System</title>
+  <meta name="description" content="MediQueue is a calm, real-time hospital priority queue management system powered by a C++17 Max Heap engine.">
   <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/app.css">
-  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/css/home.css">
 </head>
 <body>
-  <a class="skip-link" href="#login-form">Skip to sign-in form</a>
-  <div class="mq-login-hero">
-    <section class="mq-login-brand flex-fill" aria-labelledby="login-hero-title">
-      <div class="d-flex align-items-center gap-2 mb-4">
-        <span class="mq-brand-mark"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i></span>
-        <span class="fw-bold fs-5">MediQueue</span>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <!-- Header / Navigation -->
+  <header class="mqh-header" id="site-header">
+    <nav class="navbar navbar-expand-lg mqh-navbar container" aria-label="Primary navigation">
+      <a class="navbar-brand mqh-brand" href="#home" aria-label="MediQueue Home">
+        <span class="mqh-brand-mark" aria-hidden="true"><i class="bi bi-heart-pulse-fill"></i></span>
+        <span class="mqh-brand-text">
+          <strong>MediQueue</strong>
+          <small>Priority Hospital Care</small>
+        </span>
+      </a>
+
+      <button class="navbar-toggler mqh-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav" aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+        <i class="bi bi-list" aria-hidden="true"></i>
+      </button>
+
+      <div class="collapse navbar-collapse" id="mainNav">
+        <ul class="navbar-nav mx-auto mqh-nav-links">
+          <li class="nav-item"><a class="nav-link active" href="#home">Home</a></li>
+          <li class="nav-item"><a class="nav-link" href="#about">About</a></li>
+          <li class="nav-item"><a class="nav-link" href="#services">Services</a></li>
+          <li class="nav-item"><a class="nav-link" href="#priority">Priority System</a></li>
+          <li class="nav-item"><a class="nav-link" href="#contact">Contact</a></li>
+        </ul>
+
+        <div class="mqh-nav-actions">
+          <a href="/display.html" class="btn mqh-btn-outline">
+            <i class="bi bi-tv me-1" aria-hidden="true"></i>Live Display
+          </a>
+          <a href="/login.html" class="btn mqh-btn-primary">
+            <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Staff Login
+          </a>
+        </div>
       </div>
-      <h1 id="login-hero-title">Hospital Management System<br>Using Priority Queue in C++</h1>
-      <p class="lead mt-3 mb-4 opacity-75">
-        Patients are served by clinical priority, with FIFO order for equal priority.
-        The scheduling order is decided by a real C++ binary Max Heap engine.
-      </p>
-      <div class="mq-login-feature-list">
-        <div class="mq-login-feature"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Live departmental queues with real-time WebSocket updates</span></div>
-        <div class="mq-login-feature"><i class="bi bi-arrow-up-circle" aria-hidden="true"></i><span>Priority escalation with full clinical audit trail</span></div>
-        <div class="mq-login-feature"><i class="bi bi-calendar2-check" aria-hidden="true"></i><span>Appointments, visits, medical records &amp; CSV reports</span></div>
-        <div class="mq-login-feature"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Priority Queue Lab with live C++ Max Heap visualiser</span></div>
+    </nav>
+  </header>
+
+  <main id="main-content">
+    <!-- Hero Section -->
+    <section class="mqh-hero" id="home">
+      <div class="container">
+        <div class="row align-items-center g-5">
+          <div class="col-lg-6 mqh-reveal">
+            <div class="mqh-eyebrow">
+              <span class="mqh-pulse-dot" aria-hidden="true"></span>
+              <span id="hero-status-text">C++17 Priority Queue Engine</span>
+            </div>
+
+            <h1 class="mqh-hero-title">
+              Right Patient.<br>
+              <span>Right Priority.</span>
+            </h1>
+
+            <p class="mqh-hero-lead">
+              A calm, transparent hospital queue management system that serves urgent patients first,
+              keeps equal priorities strictly FIFO, and updates departments in real time.
+            </p>
+
+            <div class="mqh-hero-ctas">
+              <a href="/login.html" class="btn mqh-btn-primary btn-lg">
+                <i class="bi bi-shield-check me-2" aria-hidden="true"></i>Access Staff Portal
+              </a>
+              <a href="/display.html" class="btn mqh-btn-soft btn-lg">
+                <i class="bi bi-broadcast me-2" aria-hidden="true"></i>View Live Queue
+              </a>
+            </div>
+
+            <div class="mqh-hero-stats" aria-label="System highlights">
+              <div class="mqh-stat">
+                <strong class="mqh-count" data-target="5">5</strong>
+                <span>Priority Tiers</span>
+              </div>
+              <div class="mqh-stat-divider" aria-hidden="true"></div>
+              <div class="mqh-stat">
+                <strong>O(log n)</strong>
+                <span>Heap Scheduling</span>
+              </div>
+              <div class="mqh-stat-divider" aria-hidden="true"></div>
+              <div class="mqh-stat">
+                <strong class="mqh-count" data-target="24" data-suffix="/7">24/7</strong>
+                <span>Live Token Board</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-6 mqh-reveal mqh-delay-1">
+            <div class="mqh-hero-visual">
+              <div class="mqh-hero-image-frame">
+                <img src="/assets/hero-hospital.jpg" alt="Bright modern MediQueue hospital reception atrium with white and green accents" class="mqh-hero-img">
+              </div>
+
+              <!-- Floating minimal priority preview card -->
+              <div class="mqh-float-card mqh-float-top" aria-hidden="true">
+                <span class="mqh-float-icon mqh-bg-emerald"><i class="bi bi-activity"></i></span>
+                <div>
+                  <div class="mqh-float-label">Next to be Called</div>
+                  <div class="mqh-float-value">CARD-014 <span class="mqh-mini-badge mqh-badge-critical">Critical</span></div>
+                </div>
+              </div>
+
+              <div class="mqh-float-card mqh-float-bottom" aria-hidden="true">
+                <div class="mqh-mini-queue">
+                  <div class="mqh-mini-row">
+                    <span class="mqh-dot mqh-dot-high"></span>
+                    <span class="mqh-mono">EMRG-008</span>
+                    <span class="ms-auto text-muted">High</span>
+                  </div>
+                  <div class="mqh-mini-row">
+                    <span class="mqh-dot mqh-dot-mod"></span>
+                    <span class="mqh-mono">CARD-015</span>
+                    <span class="ms-auto text-muted">Moderate</span>
+                  </div>
+                  <div class="mqh-mini-row">
+                    <span class="mqh-dot mqh-dot-routine"></span>
+                    <span class="mqh-mono">GENM-022</span>
+                    <span class="ms-auto text-muted">Routine</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <section class="mq-login-panel flex-fill" aria-labelledby="login-title">
-      <div class="mq-login-card">
-        <h2 class="h3 fw-bold mb-1" id="login-title">Staff sign in</h2>
-        <p class="text-body-secondary mb-4">Use your hospital account.</p>
-
-        <div id="login-alert" class="alert alert-danger d-none" role="alert" aria-live="assertive"></div>
-
-        <form id="login-form" novalidate>
-          <div class="mb-3">
-            <label class="form-label" for="login-email">E-mail address</label>
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-envelope" aria-hidden="true"></i></span>
-              <input type="email" class="form-control" id="login-email" name="email" autocomplete="username" required maxlength="120" placeholder="name@mediqueue.test">
+    <!-- Highlights Strip -->
+    <section class="mqh-strip" aria-label="Key capabilities">
+      <div class="container">
+        <div class="row g-4">
+          <div class="col-6 col-lg-3 mqh-reveal">
+            <div class="mqh-strip-item">
+              <i class="bi bi-sort-numeric-down-alt" aria-hidden="true"></i>
+              <div>
+                <strong>Max Heap Priority</strong>
+                <span>Urgent cases served first</span>
+              </div>
             </div>
           </div>
-          <div class="mb-3">
-            <label class="form-label" for="login-password">Password</label>
-            <div class="input-group">
-              <span class="input-group-text"><i class="bi bi-lock" aria-hidden="true"></i></span>
-              <input type="password" class="form-control" id="login-password" name="password" autocomplete="current-password" required maxlength="200">
-              <button class="btn btn-outline-secondary" type="button" id="toggle-password" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
+          <div class="col-6 col-lg-3 mqh-reveal mqh-delay-1">
+            <div class="mqh-strip-item">
+              <i class="bi bi-clock-history" aria-hidden="true"></i>
+              <div>
+                <strong>FIFO Fairness</strong>
+                <span>Earlier arrival wins ties</span>
+              </div>
             </div>
           </div>
-          <button type="submit" class="btn btn-primary w-100 py-2" id="login-submit">
-            <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Sign in
-          </button>
-        </form>
+          <div class="col-6 col-lg-3 mqh-reveal mqh-delay-2">
+            <div class="mqh-strip-item">
+              <i class="bi bi-shield-lock" aria-hidden="true"></i>
+              <div>
+                <strong>Role-Based Security</strong>
+                <span>Clinician-only escalation</span>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-lg-3 mqh-reveal mqh-delay-3">
+            <div class="mqh-strip-item">
+              <i class="bi bi-broadcast-pin" aria-hidden="true"></i>
+              <div>
+                <strong>Instant Sync</strong>
+                <span>MySQL + live display board</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-        <div class="mt-4 p-3 rounded border small bg-body-tertiary">
-          <div class="fw-semibold mb-1"><i class="bi bi-shield-check me-1 text-primary" aria-hidden="true"></i>System access</div>
-          <ul class="list-unstyled mb-0 small text-body-secondary">
-            <li class="mb-1"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>Staff accounts and departments are managed by the administrator in <strong>Settings &amp; audit</strong>.</li>
-            <li><i class="bi bi-funnel me-1" aria-hidden="true"></i>Patients are registered at the front desk through the <strong>Patients</strong> page.</li>
+    <!-- About Section -->
+    <section class="mqh-section" id="about">
+      <div class="container">
+        <div class="row align-items-center g-5">
+          <div class="col-lg-6 mqh-reveal">
+            <div class="mqh-about-media">
+              <img src="/assets/about-clinical-team.jpg" alt="Doctor and nurse collaborating calmly over a tablet in a bright hospital corridor" class="mqh-rounded-img">
+              <div class="mqh-about-badge">
+                <i class="bi bi-cpu" aria-hidden="true"></i>
+                <div>
+                  <strong>Verified Engine</strong>
+                  <span>Custom C++17 Indexed Max Heap</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-6 mqh-reveal mqh-delay-1">
+            <span class="mqh-section-tag">About MediQueue</span>
+            <h2 class="mqh-section-title">Designed for clarity, calm, and faster urgent care.</h2>
+            <p class="mqh-section-text">
+              Standard first-come waiting rooms slow down critical care. MediQueue replaces manual
+              spreadsheets and paper tokens with a structured, auditable priority queue backed by
+              MySQL persistence and a dedicated C++17 scheduling engine.
+            </p>
+            <p class="mqh-section-text">
+              Every priority adjustment requires authorised clinical staff and a recorded reason,
+              giving doctors, nurses, receptionists, and administrators a single calm source of truth.
+            </p>
+
+            <ul class="mqh-check-list">
+              <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Privacy-first public waiting room display with tokens only</li>
+              <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Automatic heap recovery from MySQL after any restart</li>
+              <li><i class="bi bi-check-circle-fill" aria-hidden="true"></i>Complete audit trail for escalations, transfers, and calls</li>
+            </ul>
+
+            <a href="#services" class="btn mqh-btn-outline mt-2">
+              Explore Services <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Services Section -->
+    <section class="mqh-section mqh-section-tint" id="services">
+      <div class="container">
+        <div class="mqh-section-head text-center mqh-reveal">
+          <span class="mqh-section-tag">Hospital Services</span>
+          <h2 class="mqh-section-title">Everything departments need — without clutter.</h2>
+          <p class="mqh-section-sub">Focused clinical and front-desk workflows built around one priority engine.</p>
+        </div>
+
+        <!-- 2 Featured Visual Service Cards -->
+        <div class="row g-4 mb-4">
+          <div class="col-md-6 mqh-reveal">
+            <article class="mqh-feature-card">
+              <div class="mqh-feature-img-wrap">
+                <img src="/assets/service-emergency.jpg" alt="Clean modern hospital triage and consultation room with green accent wall" class="mqh-feature-img">
+                <span class="mqh-feature-chip"><i class="bi bi-exclamation-diamond me-1" aria-hidden="true"></i>Emergency &amp; Triage</span>
+              </div>
+              <div class="mqh-feature-body">
+                <h3>Priority Queue Management</h3>
+                <p>Check in walk-ins or appointments, call the highest-priority token next, escalate with clinical reason, transfer departments, or return missed calls seamlessly.</p>
+                <a href="/login.html" class="mqh-text-link">Open Queue Portal <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+              </div>
+            </article>
+          </div>
+
+          <div class="col-md-6 mqh-reveal mqh-delay-1">
+            <article class="mqh-feature-card">
+              <div class="mqh-feature-img-wrap">
+                <img src="/assets/service-waiting.jpg" alt="Bright modern hospital outpatient waiting lounge with green seating and plants" class="mqh-feature-img">
+                <span class="mqh-feature-chip"><i class="bi bi-tv me-1" aria-hidden="true"></i>Waiting Lounge</span>
+              </div>
+              <div class="mqh-feature-body">
+                <h3>Live Public Token Display</h3>
+                <p>A distraction-free waiting room board showing tokens now being served and upcoming order in real time — never exposing private patient names or details.</p>
+                <a href="/display.html" class="mqh-text-link">Launch Token Board <i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <!-- 4 Compact Service Cards -->
+        <div class="row g-4">
+          <div class="col-md-6 col-lg-3 mqh-reveal">
+            <div class="mqh-service-card">
+              <span class="mqh-service-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
+              <h3>Patient Registry</h3>
+              <p>Fast registration, searchable visit history, and duplicate-check protection across departments.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-3 mqh-reveal mqh-delay-1">
+            <div class="mqh-service-card">
+              <span class="mqh-service-icon"><i class="bi bi-calendar2-check" aria-hidden="true"></i></span>
+              <h3>Appointments</h3>
+              <p>Doctor schedule slots, conflict-free booking, rescheduling, and one-click queue check-in.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-3 mqh-reveal mqh-delay-2">
+            <div class="mqh-service-card">
+              <span class="mqh-service-icon"><i class="bi bi-folder2-open" aria-hidden="true"></i></span>
+              <h3>Medical Records</h3>
+              <p>Protected consultation notes and vitals accessible strictly to authorised doctors and nurses.</p>
+            </div>
+          </div>
+
+          <div class="col-md-6 col-lg-3 mqh-reveal mqh-delay-3">
+            <div class="mqh-service-card">
+              <span class="mqh-service-icon"><i class="bi bi-bar-chart-line" aria-hidden="true"></i></span>
+              <h3>Analytics &amp; Lab</h3>
+              <p>Workload charts, formula-safe CSV exports, and an interactive Max Heap visualiser lab.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Priority Queue Levels -->
+    <section class="mqh-section" id="priority">
+      <div class="container">
+        <div class="mqh-section-head text-center mqh-reveal">
+          <span class="mqh-section-tag">Priority Framework</span>
+          <h2 class="mqh-section-title">Five clear levels. Fair FIFO tie-breaking.</h2>
+          <p class="mqh-section-sub">Higher levels are always served first. When two patients share the same level, the earlier arrival sequence goes ahead.</p>
+        </div>
+
+        <div class="row g-3 justify-content-center">
+          <div class="col-6 col-md-4 col-lg mqh-reveal">
+            <div class="mqh-prio-card mqh-prio-5">
+              <div class="mqh-prio-num">Level 5</div>
+              <h3>Critical</h3>
+              <p>Immediate clinical attention required.</p>
+              <span class="mqh-prio-target"><i class="bi bi-stopwatch me-1" aria-hidden="true"></i>Target: 0 min</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-lg mqh-reveal mqh-delay-1">
+            <div class="mqh-prio-card mqh-prio-4">
+              <div class="mqh-prio-num">Level 4</div>
+              <h3>High</h3>
+              <p>Urgent case seen ahead of standard queue.</p>
+              <span class="mqh-prio-target"><i class="bi bi-stopwatch me-1" aria-hidden="true"></i>Target: 15 min</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-lg mqh-reveal mqh-delay-2">
+            <div class="mqh-prio-card mqh-prio-3">
+              <div class="mqh-prio-num">Level 3</div>
+              <h3>Moderate</h3>
+              <p>Needs attention within current session.</p>
+              <span class="mqh-prio-target"><i class="bi bi-stopwatch me-1" aria-hidden="true"></i>Target: 30 min</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-lg mqh-reveal mqh-delay-3">
+            <div class="mqh-prio-card mqh-prio-2">
+              <div class="mqh-prio-num">Level 2</div>
+              <h3>Low</h3>
+              <p>Mild concern with flexible wait window.</p>
+              <span class="mqh-prio-target"><i class="bi bi-stopwatch me-1" aria-hidden="true"></i>Target: 60 min</span>
+            </div>
+          </div>
+          <div class="col-6 col-md-4 col-lg mqh-reveal mqh-delay-4">
+            <div class="mqh-prio-card mqh-prio-1">
+              <div class="mqh-prio-num">Level 1</div>
+              <h3>Routine</h3>
+              <p>Default check-in for scheduled visits.</p>
+              <span class="mqh-prio-target"><i class="bi bi-stopwatch me-1" aria-hidden="true"></i>Target: 120 min</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mqh-note mqh-reveal">
+          <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+          <span>Priority levels are assigned manually by authorised clinical staff with a mandatory recorded reason. MediQueue is an academic prototype using fictional demonstration data.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- How It Works -->
+    <section class="mqh-section mqh-section-tint" id="workflow">
+      <div class="container">
+        <div class="mqh-section-head text-center mqh-reveal">
+          <span class="mqh-section-tag">How It Works</span>
+          <h2 class="mqh-section-title">A calm four-step patient flow.</h2>
+        </div>
+
+        <div class="row g-4 mqh-steps">
+          <div class="col-sm-6 col-lg-3 mqh-reveal">
+            <div class="mqh-step">
+              <span class="mqh-step-no">01</span>
+              <h3>Check In</h3>
+              <p>Front desk checks in walk-in or booked patients and issues a department token.</p>
+            </div>
+          </div>
+          <div class="col-sm-6 col-lg-3 mqh-reveal mqh-delay-1">
+            <div class="mqh-step">
+              <span class="mqh-step-no">02</span>
+              <h3>Set Priority</h3>
+              <p>Doctors or nurses assign or escalate priority with a required clinical reason.</p>
+            </div>
+          </div>
+          <div class="col-sm-6 col-lg-3 mqh-reveal mqh-delay-2">
+            <div class="mqh-step">
+              <span class="mqh-step-no">03</span>
+              <h3>Call Next</h3>
+              <p>The C++ Max Heap selects the highest-priority token in <strong>O(log n)</strong> and updates screens.</p>
+            </div>
+          </div>
+          <div class="col-sm-6 col-lg-3 mqh-reveal mqh-delay-3">
+            <div class="mqh-step">
+              <span class="mqh-step-no">04</span>
+              <h3>Complete Care</h3>
+              <p>Consultation notes are saved safely, audit logs updated, and metrics refreshed.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact Section -->
+    <section class="mqh-section" id="contact">
+      <div class="container">
+        <div class="row g-5 align-items-start">
+          <div class="col-lg-5 mqh-reveal">
+            <span class="mqh-section-tag">Contact &amp; Support</span>
+            <h2 class="mqh-section-title">Reach the hospital help desk.</h2>
+            <p class="mqh-section-text">
+              Need help with staff access, department setup, or token display kiosks? Connect with our desk anytime.
+            </p>
+
+            <div class="mqh-contact-list">
+              <div class="mqh-contact-item">
+                <span class="mqh-contact-icon"><i class="bi bi-telephone-fill" aria-hidden="true"></i></span>
+                <div>
+                  <strong>Emergency &amp; Triage Desk</strong>
+                  <span>+1 (800) 555-0199 (24/7)</span>
+                </div>
+              </div>
+              <div class="mqh-contact-item">
+                <span class="mqh-contact-icon"><i class="bi bi-envelope-fill" aria-hidden="true"></i></span>
+                <div>
+                  <strong>System Support</strong>
+                  <span>support@mediqueue.example</span>
+                </div>
+              </div>
+              <div class="mqh-contact-item">
+                <span class="mqh-contact-icon"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i></span>
+                <div>
+                  <strong>Main Campus</strong>
+                  <span>42 Wellness Avenue, Green Park</span>
+                </div>
+              </div>
+              <div class="mqh-contact-item">
+                <span class="mqh-contact-icon"><i class="bi bi-clock-fill" aria-hidden="true"></i></span>
+                <div>
+                  <strong>Outpatient Hours</strong>
+                  <span>Mon – Sat · 8:00 AM – 8:00 PM</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-7 mqh-reveal mqh-delay-1">
+            <div class="mqh-contact-card">
+              <h3>Send a message</h3>
+              <p class="mqh-form-sub">General inquiries and department onboarding requests.</p>
+
+              <div id="contact-feedback" class="alert alert-success d-none" role="status" aria-live="polite"></div>
+
+              <form id="contact-form" novalidate>
+                <div class="row g-3">
+                  <div class="col-md-6">
+                    <label for="contact-name" class="form-label">Full name</label>
+                    <input type="text" id="contact-name" class="form-control mqh-input" placeholder="Dr. Ananya Rao" required maxlength="100">
+                  </div>
+                  <div class="col-md-6">
+                    <label for="contact-email" class="form-label">Email address</label>
+                    <input type="email" id="contact-email" class="form-control mqh-input" placeholder="name@hospital.org" required maxlength="120">
+                  </div>
+                  <div class="col-12">
+                    <label for="contact-subject" class="form-label">Department / Topic</label>
+                    <select id="contact-subject" class="form-select mqh-input" required>
+                      <option value="">Choose a topic…</option>
+                      <option value="staff">Staff portal access</option>
+                      <option value="queue">Department queue setup</option>
+                      <option value="display">Public token display kiosk</option>
+                      <option value="general">General inquiry</option>
+                    </select>
+                  </div>
+                  <div class="col-12">
+                    <label for="contact-message" class="form-label">Message</label>
+                    <textarea id="contact-message" class="form-control mqh-input" rows="4" placeholder="How can our team help?" required maxlength="800"></textarea>
+                  </div>
+                  <div class="col-12 d-flex flex-wrap align-items-center justify-content-between gap-2 pt-1">
+                    <small class="text-muted"><i class="bi bi-shield-check me-1" aria-hidden="true"></i>Please do not share private patient records here.</small>
+                    <button type="submit" class="btn mqh-btn-primary">
+                      <i class="bi bi-send me-1" aria-hidden="true"></i>Send Message
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiet CTA Band -->
+    <section class="mqh-cta-band">
+      <div class="container">
+        <div class="mqh-cta-inner mqh-reveal">
+          <div>
+            <h2>Ready to manage your live hospital queue?</h2>
+            <p>Sign in to your role-based workspace or open the waiting room token display.</p>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="/login.html" class="btn mqh-btn-white btn-lg">Staff Login</a>
+            <a href="/display.html" class="btn mqh-btn-ghost-white btn-lg">Live Display</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="mqh-footer">
+    <div class="container">
+      <div class="row g-4 pb-4">
+        <div class="col-lg-4">
+          <a class="mqh-brand mqh-brand-footer" href="#home">
+            <span class="mqh-brand-mark mqh-brand-mark-light" aria-hidden="true"><i class="bi bi-heart-pulse-fill"></i></span>
+            <span class="mqh-brand-text">
+              <strong>MediQueue</strong>
+              <small>Priority Hospital Care</small>
+            </span>
+          </a>
+          <p class="mqh-footer-desc mt-3">
+            A calm, priority-driven hospital queue management system built with a custom C++17 Max Heap engine,
+            Node.js REST API, Socket.IO live sync, and MySQL 8.
+          </p>
+        </div>
+
+        <div class="col-6 col-lg-2 offset-lg-1">
+          <h4>Navigation</h4>
+          <ul class="mqh-footer-links">
+            <li><a href="#home">Home</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="#services">Services</a></li>
+            <li><a href="#priority">Priority System</a></li>
+            <li><a href="#contact">Contact</a></li>
           </ul>
         </div>
 
-        <div class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <a href="/display.html" class="small link-primary text-decoration-none fw-medium"><i class="bi bi-tv me-1" aria-hidden="true"></i>Public live token display</a>
-          <span class="small text-body-secondary">MediQueue HMS • Role-based access</span>
+        <div class="col-6 col-lg-2">
+          <h4>Portals</h4>
+          <ul class="mqh-footer-links">
+            <li><a href="/login.html">Staff Login</a></li>
+            <li><a href="/display.html">Live Token Display</a></li>
+            <li><a href="/dashboard.html">Dashboard</a></li>
+            <li><a href="/queue.html">Queue Management</a></li>
+            <li><a href="/dsa.html">Priority Queue Lab</a></li>
+          </ul>
+        </div>
+
+        <div class="col-lg-3">
+          <h4>Help Desk</h4>
+          <ul class="mqh-footer-meta">
+            <li><i class="bi bi-telephone me-2" aria-hidden="true"></i>+1 (800) 555-0199</li>
+            <li><i class="bi bi-envelope me-2" aria-hidden="true"></i>support@mediqueue.example</li>
+            <li><i class="bi bi-geo-alt me-2" aria-hidden="true"></i>42 Wellness Avenue, Green Park</li>
+            <li><i class="bi bi-circle-fill mqh-footer-dot me-2" id="footer-engine-dot" aria-hidden="true"></i><span id="footer-engine-text">Checking engine status…</span></li>
+          </ul>
         </div>
       </div>
-    </section>
-  </div>
 
-  <script src="/js/login.js" type="module"></script>
+      <div class="mqh-footer-bottom">
+        <span>© <span id="current-year">2026</span> MediQueue HMS. All rights reserved.</span>
+        <span>Academic prototype • Fictional data only</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Back to top -->
+  <button type="button" class="mqh-to-top" id="back-to-top" aria-label="Back to top">
+    <i class="bi bi-arrow-up" aria-hidden="true"></i>
+  </button>
+
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/home.js" type="module"></script>
 </body>
 </html>

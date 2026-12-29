@@ -37,9 +37,9 @@ function isApiPath(path) {
 }
 
 function redirectToLogin() {
-  if (window.location.pathname.endsWith('/index.html') || window.location.pathname === '/' || window.location.pathname === '') return;
+  if (window.location.pathname.endsWith('/login.html')) return;
   const next = encodeURIComponent(window.location.pathname + window.location.search);
-  window.location.replace(`/index.html?next=${next}`);
+  window.location.replace(`/login.html?next=${next}`);
 }
 
 /**

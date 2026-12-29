@@ -367,7 +367,7 @@ export async function initShell({ active = '', title = '', crumbs = [], roles = 
     user = null;
   }
   if (!user) {
-    window.location.replace('/index.html');
+    window.location.replace('/login.html');
     return null;
   }
 
@@ -476,7 +476,7 @@ export async function initShell({ active = '', title = '', crumbs = [], roles = 
     } catch {
       /* ignore */
     }
-    window.location.replace('/index.html');
+    window.location.replace('/login.html');
   });
 
   // disclaimer footer

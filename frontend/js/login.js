@@ -18,7 +18,7 @@ function safeNext() {
   const params = new URLSearchParams(window.location.search);
   const next = params.get('next');
   // Only allow same-origin absolute paths (never protocol-relative or external URLs).
-  if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/index.html')) return next;
+  if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login.html') && !next.startsWith('/index.html') && next !== '/') return next;
   return null;
 }
 
