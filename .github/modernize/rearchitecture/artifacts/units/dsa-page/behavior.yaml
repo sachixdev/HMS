@@ -1,0 +1,18 @@
+unit: dsa-page
+side_effects:
+  - source_loc: "frontend/js/dsa.js:353"
+    effect: "Mutates the isolated demo heap and requests operational department heap/trace snapshots."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/dsa.js:474"
+    condition: "A live department is selected."
+    behavior: "Loads its heap tree, ordered view, engine statistics, and recent traces."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/dsa.js:572"
+    trigger: "Trace is absent or engine is unavailable."
+    outcome: "Shows an API error while preserving the rest of the page."
+    contract: "Authenticated DSA API error envelope."
+    must_preserve: true
+concurrency:
+  model: async

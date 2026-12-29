@@ -1,0 +1,18 @@
+unit: analytics-page
+side_effects:
+  - source_loc: "frontend/js/analytics.js:81"
+    effect: "Loads analytics datasets and downloads role-authorized CSV reports."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/analytics.js:1"
+    condition: "Selected date range/report type changes."
+    behavior: "Requests the relevant analytics data or report export."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/analytics.js:265"
+    trigger: "Analytics query or CSV export fails."
+    outcome: "Displays an error toast and keeps the current page active."
+    contract: "Analytics JSON API and authorized CSV response."
+    must_preserve: true
+concurrency:
+  model: async

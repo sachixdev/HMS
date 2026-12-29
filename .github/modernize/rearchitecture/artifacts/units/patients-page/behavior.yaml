@@ -1,0 +1,18 @@
+unit: patients-page
+side_effects:
+  - source_loc: "frontend/js/patients.js:171"
+    effect: "Creates patient records and can start a visit/check-in flow."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/patients.js:192"
+    condition: "A patient is selected."
+    behavior: "Loads patient details, visit history, and appointment history for the detail view."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/patients.js:273"
+    trigger: "Patient search, save, or history request fails."
+    outcome: "Displays an inline/toast API error without presenting a false success."
+    contract: "Authenticated patient API response envelope."
+    must_preserve: true
+concurrency:
+  model: async

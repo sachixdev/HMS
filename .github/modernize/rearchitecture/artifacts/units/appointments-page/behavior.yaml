@@ -1,0 +1,18 @@
+unit: appointments-page
+side_effects:
+  - source_loc: "frontend/js/appointments.js:224"
+    effect: "Books appointments and submits reschedule/cancel/check-in/no-show actions."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/appointments.js:185"
+    condition: "User selects a doctor and appointment date."
+    behavior: "Loads valid doctor slots before booking."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/appointments.js:335"
+    trigger: "Slot conflicts, validation fails, or a lifecycle action is rejected."
+    outcome: "Displays API error and leaves the appointment in its last confirmed state."
+    contract: "REST API status/error envelope."
+    must_preserve: true
+concurrency:
+  model: async

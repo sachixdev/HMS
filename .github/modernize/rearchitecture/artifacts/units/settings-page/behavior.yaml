@@ -1,0 +1,18 @@
+unit: settings-page
+side_effects:
+  - source_loc: "frontend/js/settings.js:149"
+    effect: "Creates and updates staff users, resets passwords, manages departments, and reads audit logs."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/settings.js:30"
+    condition: "Non-admin user attempts to access admin settings."
+    behavior: "Shared shell restricts the page; backend routes independently require ADMIN."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/settings.js:118"
+    trigger: "User, department, or audit operation fails."
+    outcome: "Shows an error toast and preserves server-confirmed values."
+    contract: "ADMIN-only users/audit REST API."
+    must_preserve: true
+concurrency:
+  model: async

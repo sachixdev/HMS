@@ -1,0 +1,9 @@
+unit: appointments-page
+bindings:
+  - type: route-declaration
+    name: "Static /appointments.html page and appointments.js module"
+    source_loc: "frontend/appointments.html:215"
+    target: "appointments page"
+    must_appear_in_target: true
+    notes: "Uses API and Socket.IO client; appointment writes are role-gated on the server."
+runtime_config: []

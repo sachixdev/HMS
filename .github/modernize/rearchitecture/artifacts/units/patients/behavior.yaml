@@ -1,0 +1,18 @@
+unit: patients
+side_effects:
+  - source_loc: "backend/src/services/patient.service.js:1"
+    effect: "Creates and updates patient records, associates the creator, and writes audit events."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/patients.routes.js:13"
+    condition: "List/history queries include pagination and optional search filters."
+    behavior: "Returns paginated patient data or the requested patient's visit/appointment history."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/routes/patients.routes.js:14"
+    trigger: "Input validation fails, the record is absent, or role is not permitted."
+    outcome: "Returns validation, not-found, or authorization error."
+    contract: "400 validation; 401 unauthenticated; 403 forbidden; 404 missing record."
+    must_preserve: true
+concurrency:
+  model: async

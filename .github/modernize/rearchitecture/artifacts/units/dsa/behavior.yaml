@@ -1,0 +1,18 @@
+unit: dsa
+side_effects:
+  - source_loc: "backend/src/services/demo-heap.service.js:1"
+    effect: "Mutates the isolated demonstration heap for insert, extract, reprioritize, remove, and reset commands."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/dsa.routes.js:17"
+    condition: "Request selects demo heap, operational department heap, trace, or statistics."
+    behavior: "Returns the corresponding snapshot/operation result; operational views query the engine."
+    must_preserve: true
+error_paths:
+  - source_loc: "cpp-engine/src/protocol/ProtocolHandler.cpp:1"
+    trigger: "NDJSON command is malformed or violates engine validation."
+    outcome: "Returns a structured error and keeps the engine process alive."
+    contract: "JSON response with stable engine error code."
+    must_preserve: true
+concurrency:
+  model: async

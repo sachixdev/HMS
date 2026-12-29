@@ -1,0 +1,18 @@
+unit: doctors
+side_effects:
+  - source_loc: "backend/src/services/doctor.service.js:1"
+    effect: "Creates/updates doctor profiles and manages recurring schedule windows."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/doctors.routes.js:17"
+    condition: "ADMIN or the authenticated DOCTOR updates profile fields; only ADMIN replaces schedules."
+    behavior: "Enforces role-specific write access and exposes available appointment slots."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/routes/doctors.routes.js:20"
+    trigger: "Doctor ID, schedule, slot query, or requested update is invalid."
+    outcome: "Returns validation/not-found/authorization error."
+    contract: "Standard JSON error envelope with 400/401/403/404 status."
+    must_preserve: true
+concurrency:
+  model: async

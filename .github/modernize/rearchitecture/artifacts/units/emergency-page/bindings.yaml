@@ -1,0 +1,9 @@
+unit: emergency-page
+bindings:
+  - type: route-declaration
+    name: "Static /emergency.html page and emergency.js module"
+    source_loc: "frontend/emergency.html:192"
+    target: "emergency queue page"
+    must_appear_in_target: true
+    notes: "Uses shared shell/API and Socket.IO for live queue updates."
+runtime_config: []

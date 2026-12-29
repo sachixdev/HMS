@@ -1,0 +1,646 @@
+units:
+  - name: api-index
+    trigger: api
+    trigger_detail: "GET /api; also composes the HTTP server, static frontend, REST router, Socket.IO, and engine startup."
+    source_anchors:
+      - path: backend/src/routes/index.js
+        line: 37
+      - path: backend/src/app.js
+      - path: backend/src/server.js
+    exported_signature:
+      - method: "GET /api -> {success, data:{name, description, phase, apiBase, endpoints, notice}}"
+        source_loc: "backend/src/routes/index.js:37"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: health
+        via: "mount /health"
+      - unit: auth
+        via: "mount /auth"
+      - unit: patients
+        via: "mount /patients"
+      - unit: departments
+        via: "mount /departments"
+      - unit: doctors
+        via: "mount /doctors"
+      - unit: appointments
+        via: "mount /appointments"
+      - unit: visits
+        via: "mount /visits"
+      - unit: queue
+        via: "mount /queue"
+      - unit: dsa
+        via: "mount /dsa"
+      - unit: records
+        via: "mount /records"
+      - unit: analytics-reports
+        via: "mount /analytics and /reports"
+      - unit: public
+        via: "mount /public"
+      - unit: users-audit
+        via: "mount /users and /audit-logs"
+      - unit: realtime-events
+        via: "initRealtime(server)"
+      - unit: engine-ndjson
+        via: "engineService child-process startup"
+    shared_refs:
+      - module: runtime-config
+        used_fields: [env, PROJECT_ROOT]
+
+  - name: health
+    trigger: route
+    trigger_detail: "GET /api/health, /api/health/db, /api/health/engine"
+    source_anchors:
+      - path: backend/src/routes/health.routes.js
+        line: 7
+      - path: backend/src/controllers/health.controller.js
+      - path: backend/src/services/health.service.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: engine-ndjson
+        via: "engine readiness/status probe"
+    shared_refs:
+      - module: mysql-access
+        used_fields: [query, checkDatabaseHealth]
+      - module: engine-client
+        used_fields: [engineService]
+      - module: response-envelope
+        used_fields: [sendSuccess]
+
+  - name: auth
+    trigger: route
+    trigger_detail: "POST /api/auth/login, POST /api/auth/logout, GET /api/auth/me"
+    source_anchors:
+      - path: backend/src/routes/auth.routes.js
+        line: 11
+      - path: backend/src/controllers/auth.controller.js
+      - path: backend/src/services/auth.service.js
+      - path: backend/src/repositories/auth-token.repo.js
+    exported_signature:
+      - method: "POST /api/auth/login -> {success, data:{user, accessToken}}"
+        source_loc: "backend/src/controllers/auth.controller.js:7"
+        stability: must_preserve
+      - method: "POST /api/auth/logout -> 204"
+        source_loc: "backend/src/controllers/auth.controller.js:16"
+        stability: must_preserve
+      - method: "GET /api/auth/me -> {success, data:{user}}"
+        source_loc: "backend/src/controllers/auth.controller.js:29"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs:
+      - module: runtime-config
+        used_fields: [env]
+      - module: mysql-access
+        used_fields: [withTransaction]
+      - module: bearer-auth
+        used_fields: [issue, revoke]
+      - module: user-repository
+        used_fields: [findAuthUserByEmail, findById]
+      - module: audit-service
+        used_fields: [log, record]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendNoContent]
+
+  - name: patients
+    trigger: route
+    trigger_detail: "GET/POST /api/patients; GET/PATCH /api/patients/:id; patient visit/appointment history"
+    source_anchors:
+      - path: backend/src/routes/patients.routes.js
+        line: 13
+      - path: backend/src/controllers/patient.controller.js
+      - path: backend/src/services/patient.service.js
+      - path: backend/src/repositories/patient.repo.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole]
+      - module: mysql-access
+        used_fields: [query, withTransaction]
+      - module: audit-service
+        used_fields: [record]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendCreated]
+
+  - name: departments
+    trigger: route
+    trigger_detail: "GET /api/departments, GET /api/departments/:id, POST /api/departments, PATCH /api/departments/:id"
+    source_anchors:
+      - path: backend/src/routes/departments.routes.js
+        line: 12
+      - path: backend/src/controllers/department.controller.js
+      - path: backend/src/services/department.service.js
+      - path: backend/src/repositories/department.repo.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole]
+      - module: mysql-access
+        used_fields: [query, withTransaction]
+      - module: audit-service
+        used_fields: [record]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendCreated]
+
+  - name: doctors
+    trigger: route
+    trigger_detail: "GET/POST /api/doctors; GET/PATCH /api/doctors/:id; schedules and slots"
+    source_anchors:
+      - path: backend/src/routes/doctors.routes.js
+        line: 13
+      - path: backend/src/controllers/doctor.controller.js
+      - path: backend/src/services/doctor.service.js
+      - path: backend/src/repositories/doctor.repo.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: [ { unit: departments, via: "doctor profiles reference departments" } ]
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole]
+      - module: mysql-access
+        used_fields: [query, withTransaction]
+      - module: audit-service
+        used_fields: [record]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendCreated]
+
+  - name: appointments
+    trigger: route
+    trigger_detail: "GET/POST /api/appointments; reschedule, cancel, check-in, and no-show actions"
+    source_anchors:
+      - path: backend/src/routes/appointments.routes.js
+        line: 13
+      - path: backend/src/controllers/appointment.controller.js
+      - path: backend/src/services/appointment.service.js
+      - path: backend/src/repositories/appointment.repo.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: patients
+        via: "appointment references and patient identity"
+      - unit: doctors
+        via: "doctor schedules and appointment slots"
+      - unit: visits
+        via: "check-in can create a visit"
+      - unit: queue
+        via: "check-in may create a queue entry"
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole]
+      - module: mysql-access
+        used_fields: [query, withTransaction]
+      - module: audit-service
+        used_fields: [record]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendCreated]
+
+  - name: visits
+    trigger: route
+    trigger_detail: "GET/POST /api/visits; GET /api/visits/:id; POST /api/visits/:id/close"
+    source_anchors:
+      - path: backend/src/routes/visits.routes.js
+        line: 13
+      - path: backend/src/controllers/visit.controller.js
+      - path: backend/src/services/visit.service.js
+      - path: backend/src/repositories/visit.repo.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: [ { unit: patients, via: "visit patient relationship" } ]
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole]
+      - module: mysql-access
+        used_fields: [query, withTransaction]
+      - module: audit-service
+        used_fields: [record]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendCreated]
+
+  - name: queue
+    trigger: route
+    trigger_detail: "Queue reads and transitions under /api/queue, including check-in, call-next, priority changes, transfer, and completion"
+    source_anchors:
+      - path: backend/src/routes/queue.routes.js
+        line: 16
+      - path: backend/src/controllers/queue.controller.js
+      - path: backend/src/services/queue.service.js
+      - path: backend/src/repositories/queue.repo.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: engine-ndjson
+        via: "priority heap commands and reconciliation"
+      - unit: realtime-events
+        via: "publish queue changes to Socket.IO rooms"
+      - unit: patients
+        via: "queue entries are attached to patient visits"
+      - unit: visits
+        via: "queue entries are created within visits"
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole, requireClinical]
+      - module: mysql-access
+        used_fields: [query, withTransaction]
+      - module: engine-client
+        used_fields: [engineService]
+      - module: audit-service
+        used_fields: [record]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendCreated]
+
+  - name: dsa
+    trigger: route
+    trigger_detail: "Heap demonstrations and operational heap/statistics/trace endpoints under /api/dsa"
+    source_anchors:
+      - path: backend/src/routes/dsa.routes.js
+        line: 12
+      - path: backend/src/controllers/dsa.controller.js
+      - path: backend/src/services/dsa.service.js
+      - path: backend/src/services/demo-heap.service.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: [ { unit: engine-ndjson, via: "engine status and department heap snapshots" } ]
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole]
+      - module: engine-client
+        used_fields: [engineService]
+      - module: mysql-access
+        used_fields: [query]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendCreated, sendNoContent]
+
+  - name: records
+    trigger: route
+    trigger_detail: "GET/POST /api/records; GET/PATCH /api/records/:id"
+    source_anchors:
+      - path: backend/src/routes/records.routes.js
+        line: 13
+      - path: backend/src/controllers/record.controller.js
+      - path: backend/src/services/record.service.js
+      - path: backend/src/repositories/record.repo.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: [ { unit: visits, via: "medical records are attached to visits" } ]
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole, requireClinical]
+      - module: mysql-access
+        used_fields: [query, withTransaction]
+      - module: audit-service
+        used_fields: [record]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendCreated]
+
+  - name: analytics-reports
+    trigger: route
+    trigger_detail: "Analytics endpoints under /api/analytics and CSV report export under /api/reports/:type"
+    source_anchors:
+      - path: backend/src/routes/analytics.routes.js
+        line: 10
+      - path: backend/src/controllers/analytics.controller.js
+      - path: backend/src/services/analytics.service.js
+      - path: backend/src/services/report.service.js
+      - path: backend/src/repositories/analytics.repo.js
+      - path: backend/src/repositories/report.repo.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole]
+      - module: mysql-access
+        used_fields: [query]
+      - module: response-envelope
+        used_fields: [sendSuccess]
+
+  - name: public
+    trigger: route
+    trigger_detail: "GET /api/public/display and GET /api/public/departments/:code"
+    source_anchors:
+      - path: backend/src/routes/public.routes.js
+        line: 9
+      - path: backend/src/controllers/public.controller.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: [ { unit: realtime-events, via: "sanitized live-display events" } ]
+    shared_refs:
+      - module: mysql-access
+        used_fields: [query]
+      - module: response-envelope
+        used_fields: [sendSuccess]
+
+  - name: users-audit
+    trigger: route
+    trigger_detail: "ADMIN-only user management under /api/users and audit-log reads under /api/audit-logs"
+    source_anchors:
+      - path: backend/src/routes/users.routes.js
+        line: 11
+      - path: backend/src/controllers/user.controller.js
+      - path: backend/src/services/user.service.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs:
+      - module: bearer-auth
+        used_fields: [requireAuth, requireRole]
+      - module: mysql-access
+        used_fields: [query, withTransaction]
+      - module: user-repository
+        used_fields: [findAuthUserById, findById]
+      - module: audit-service
+        used_fields: [log, record]
+      - module: response-envelope
+        used_fields: [sendSuccess, sendCreated]
+
+  - name: login-page
+    trigger: page
+    trigger_detail: "GET / and /index.html; staff sign-in form"
+    source_anchors:
+      - path: frontend/index.html
+      - path: frontend/js/login.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: [ { unit: auth, via: "POST /api/auth/login and GET /api/auth/me" } ]
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api, ApiError]
+      - module: frontend-ui
+        used_fields: [$, ROLE_HOME, setBusy]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: dashboard-page
+    trigger: page
+    trigger_detail: "GET /dashboard.html; staff overview and live activity"
+    source_anchors:
+      - path: frontend/dashboard.html
+      - path: frontend/js/dashboard.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: analytics-reports
+        via: "overview and workload queries"
+      - unit: departments
+        via: "department list"
+      - unit: realtime-events
+        via: "live queue updates"
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api]
+      - module: frontend-ui
+        used_fields: [initShell, getSocket, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: patients-page
+    trigger: page
+    trigger_detail: "GET /patients.html; patient search, registration, and history"
+    source_anchors:
+      - path: frontend/patients.html
+      - path: frontend/js/patients.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: patients
+        via: "patient CRUD and history"
+      - unit: departments
+        via: "department selectors"
+      - unit: visits
+        via: "create and view visits"
+      - unit: queue
+        via: "check-in"
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api]
+      - module: frontend-ui
+        used_fields: [initShell, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: appointments-page
+    trigger: page
+    trigger_detail: "GET /appointments.html; appointment search, booking, rescheduling, cancellation, and check-in"
+    source_anchors:
+      - path: frontend/appointments.html
+      - path: frontend/js/appointments.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: appointments
+        via: "appointment CRUD and lifecycle actions"
+      - unit: patients
+        via: "patient search"
+      - unit: doctors
+        via: "doctor/slot selection"
+      - unit: departments
+        via: "department selectors"
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api]
+      - module: frontend-ui
+        used_fields: [initShell, getSocket, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: doctors-page
+    trigger: page
+    trigger_detail: "GET /doctors.html; staff doctor directory, schedules, and availability"
+    source_anchors:
+      - path: frontend/doctors.html
+      - path: frontend/js/doctors.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: doctors
+        via: "doctor profiles, schedules, and availability"
+      - unit: departments
+        via: "department selectors"
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api]
+      - module: frontend-ui
+        used_fields: [initShell, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: emergency-page
+    trigger: page
+    trigger_detail: "GET /emergency.html; high-priority queue operations"
+    source_anchors:
+      - path: frontend/emergency.html
+      - path: frontend/js/emergency.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: queue
+        via: "priority override and clinical queue actions"
+      - unit: patients
+        via: "patient search"
+      - unit: departments
+        via: "emergency department selection"
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api]
+      - module: frontend-ui
+        used_fields: [initShell, getSocket, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: queue-page
+    trigger: page
+    trigger_detail: "GET /queue.html; department queue lifecycle and transfers"
+    source_anchors:
+      - path: frontend/queue.html
+      - path: frontend/js/queue.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: queue
+        via: "queue reads and state transitions"
+      - unit: patients
+        via: "patient search"
+      - unit: doctors
+        via: "doctor assignment"
+      - unit: departments
+        via: "department selectors"
+      - unit: realtime-events
+        via: "live queue updates"
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api]
+      - module: frontend-ui
+        used_fields: [initShell, getSocket, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: records-page
+    trigger: page
+    trigger_detail: "GET /records.html; clinical record search, read, create, and update"
+    source_anchors:
+      - path: frontend/records.html
+      - path: frontend/js/records.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: [ { unit: records, via: "clinical record API" }, { unit: visits, via: "visit context" } ]
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api]
+      - module: frontend-ui
+        used_fields: [initShell, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: dsa-page
+    trigger: page
+    trigger_detail: "GET /dsa.html; heap demonstration and operational priority-queue inspection"
+    source_anchors:
+      - path: frontend/dsa.html
+      - path: frontend/js/dsa.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: dsa
+        via: "heap, tree, trace, and demo-heap endpoints"
+      - unit: departments
+        via: "department selection"
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api]
+      - module: frontend-ui
+        used_fields: [initShell, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: analytics-page
+    trigger: page
+    trigger_detail: "GET /analytics.html; dashboards, date ranges, and CSV exports"
+    source_anchors:
+      - path: frontend/analytics.html
+      - path: frontend/js/analytics.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: [ { unit: analytics-reports, via: "analytics queries and report downloads" } ]
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api, downloadCsv]
+      - module: frontend-ui
+        used_fields: [initShell, getSocket, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: settings-page
+    trigger: page
+    trigger_detail: "GET /settings.html; admin users, departments, settings, and audit log"
+    source_anchors:
+      - path: frontend/settings.html
+      - path: frontend/js/settings.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on: [ { unit: users-audit, via: "user administration and audit logs" }, { unit: departments, via: "department/settings management" } ]
+    shared_refs:
+      - module: frontend-api-client
+        used_fields: [api]
+      - module: frontend-ui
+        used_fields: [initShell, toast, escapeHtml]
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: display-page
+    trigger: page
+    trigger_detail: "GET /display.html; public sanitized live queue board"
+    source_anchors:
+      - path: frontend/display.html
+      - path: frontend/js/display.js
+    exported_signature: []
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: public
+        via: "initial sanitized queue snapshot"
+      - unit: realtime-events
+        via: "public display room events"
+    shared_refs:
+      - module: frontend-theme
+        used_fields: [themeInit]
+
+  - name: realtime-events
+    trigger: handler
+    trigger_detail: "Socket.IO connection handshake; join:department and leave:department events; server queue broadcasts"
+    source_anchors:
+      - path: backend/src/realtime/socket.js
+    exported_signature:
+      - method: "Socket.IO handshake auth.accessToken -> staff/public room membership"
+        source_loc: "backend/src/realtime/socket.js:33"
+        stability: must_preserve
+    dynamic_entrypoints: []
+    depends_on:
+      - unit: auth
+        via: "resolve bearer token"
+      - unit: departments
+        via: "list department IDs for staff room membership"
+    shared_refs:
+      - module: runtime-config
+        used_fields: [env]
+      - module: bearer-auth
+        used_fields: [resolve]
+      - module: mysql-access
+        used_fields: [query]
+
+  - name: engine-ndjson
+    trigger: cli
+    trigger_detail: "Persistent C++ executable; one newline-delimited JSON request/response per stdin/stdout line"
+    source_anchors:
+      - path: cpp-engine/src/main.cpp
+      - path: cpp-engine/src/protocol/ProtocolHandler.cpp
+    exported_signature:
+      - method: "handleLine(jsonLine: string) -> optional<jsonLine>"
+        source_loc: "cpp-engine/include/mediqueue/protocol/ProtocolHandler.h"
+        stability: frozen
+    dynamic_entrypoints: []
+    depends_on: []
+    shared_refs: []

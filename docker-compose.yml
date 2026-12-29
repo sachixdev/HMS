@@ -1,0 +1,77 @@
+# MediQueue - local Docker Compose stack (academic prototype, fictional data only).
+# Usage:
+#   docker compose up --build
+# Then open http://127.0.0.1:3000
+#
+# NOTE: These files are provided for convenience. They were NOT executed on the
+# development machine because Docker is not installed there (see README).
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: mediqueue-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-mediqueue_demo_pw}
+      MYSQL_DATABASE: mediqueue_db
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    ports:
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - mediqueue_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-mediqueue_demo_pw}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mediqueue-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      # NODE_ENV defaults to development in this local compose stack.
+      # Override via shell env or .env file for staging/production.
+      NODE_ENV: ${NODE_ENV:-development}
+      HOST: 0.0.0.0
+      PORT: ${PORT:-3000}
+      APP_NAME: ${APP_NAME:-MediQueue}
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-mediqueue_demo_pw}
+      DB_NAME: ${DB_NAME:-mediqueue_db}
+      DB_CONNECTION_LIMIT: ${DB_CONNECTION_LIMIT:-10}
+      DB_CONNECT_TIMEOUT_MS: ${DB_CONNECT_TIMEOUT_MS:-10000}
+      DB_SSL: ${DB_SSL:-false}
+      DB_SSL_REJECT_UNAUTHORIZED: ${DB_SSL_REJECT_UNAUTHORIZED:-true}
+      DB_SSL_CA: ${DB_SSL_CA:-}
+      ENGINE_PATH: cpp-engine/build/mediqueue_engine
+      ENGINE_REQUEST_TIMEOUT_MS: ${ENGINE_REQUEST_TIMEOUT_MS:-10000}
+      ENGINE_MAX_RESTARTS: ${ENGINE_MAX_RESTARTS:-5}
+      ENGINE_RESTART_DELAY_MS: ${ENGINE_RESTART_DELAY_MS:-300}
+      ENGINE_RESTART_WINDOW_MS: ${ENGINE_RESTART_WINDOW_MS:-60000}
+      AUTH_TOKEN_TTL_MS: ${AUTH_TOKEN_TTL_MS:-28800000}
+      BCRYPT_ROUNDS: ${BCRYPT_ROUNDS:-10}
+      INITIAL_ADMIN_NAME: ${INITIAL_ADMIN_NAME:-System Administrator}
+      INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL:-admin@mediqueue.test}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-MediQueue@123}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-MediQueue@123}
+      LOGIN_RATE_LIMIT_WINDOW_MS: ${LOGIN_RATE_LIMIT_WINDOW_MS:-900000}
+      LOGIN_RATE_LIMIT_MAX: ${LOGIN_RATE_LIMIT_MAX:-10}
+      PUBLIC_RATE_LIMIT_WINDOW_MS: ${PUBLIC_RATE_LIMIT_WINDOW_MS:-60000}
+      PUBLIC_RATE_LIMIT_MAX: ${PUBLIC_RATE_LIMIT_MAX:-120}
+      API_RATE_LIMIT_WINDOW_MS: ${API_RATE_LIMIT_WINDOW_MS:-900000}
+      API_RATE_LIMIT_MAX: ${API_RATE_LIMIT_MAX:-1200}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+
+volumes:
+  mediqueue_mysql_data:

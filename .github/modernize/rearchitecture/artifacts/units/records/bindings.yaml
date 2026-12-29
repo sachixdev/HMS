@@ -1,0 +1,9 @@
+unit: records
+bindings:
+  - type: route-declaration
+    name: "GET/POST/PATCH /api/records"
+    source_loc: "backend/src/routes/records.routes.js:13"
+    target: "recordController"
+    must_appear_in_target: true
+    notes: "The route group applies clinical authorization before record access."
+runtime_config: []

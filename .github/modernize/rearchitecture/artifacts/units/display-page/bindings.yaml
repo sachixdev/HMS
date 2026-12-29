@@ -1,0 +1,9 @@
+unit: display-page
+bindings:
+  - type: listener
+    name: "Static /display.html module and public Socket.IO client"
+    source_loc: "frontend/display.html:45"
+    target: "display.js"
+    must_appear_in_target: true
+    notes: "Connects with publicDisplay and no ambient credentials."
+runtime_config: []

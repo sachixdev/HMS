@@ -1,0 +1,18 @@
+unit: public
+side_effects:
+  - source_loc: "backend/src/controllers/public.controller.js:1"
+    effect: "Returns public display data with patient-identifying fields sanitized."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/public.routes.js:9"
+    condition: "Public client requests the global display or one department by code."
+    behavior: "Returns the corresponding sanitized queue snapshot without staff authentication."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/routes/public.routes.js:10"
+    trigger: "Department code is unknown or data query fails."
+    outcome: "Returns not-found or standard API error."
+    contract: "JSON response envelope; no private patient details in display payload."
+    must_preserve: true
+concurrency:
+  model: async

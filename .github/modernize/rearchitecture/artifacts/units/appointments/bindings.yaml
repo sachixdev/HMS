@@ -1,0 +1,9 @@
+unit: appointments
+bindings:
+  - type: route-declaration
+    name: "Appointment list, booking, lifecycle, and check-in routes"
+    source_loc: "backend/src/routes/appointments.routes.js:13"
+    target: "appointmentController"
+    must_appear_in_target: true
+    notes: "ADMIN/RECEPTIONIST book; doctors may cancel/no-show; check-in is front-desk controlled."
+runtime_config: []

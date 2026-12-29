@@ -1,0 +1,9 @@
+unit: analytics-reports
+bindings:
+  - type: route-declaration
+    name: "GET /api/analytics/* and /api/reports/:type"
+    source_loc: "backend/src/routes/analytics.routes.js:10"
+    target: "analyticsController"
+    must_appear_in_target: true
+    notes: "Analytics allows ADMIN/DOCTOR/RECEPTIONIST; report roles vary by report type."
+runtime_config: []

@@ -1,0 +1,9 @@
+unit: departments
+bindings:
+  - type: route-declaration
+    name: "GET/POST/PATCH /api/departments"
+    source_loc: "backend/src/routes/departments.routes.js:12"
+    target: "departmentController"
+    must_appear_in_target: true
+    notes: "Reads require staff auth; writes require ADMIN."
+runtime_config: []

@@ -1,0 +1,9 @@
+unit: dashboard-page
+bindings:
+  - type: route-declaration
+    name: "Static /dashboard.html page and dashboard.js module"
+    source_loc: "frontend/dashboard.html:94"
+    target: "dashboard page"
+    must_appear_in_target: true
+    notes: "HTML includes local chart and Socket.IO clients."
+runtime_config: []

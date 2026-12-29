@@ -1,0 +1,18 @@
+unit: visits
+side_effects:
+  - source_loc: "backend/src/services/visit.service.js:1"
+    effect: "Creates a visit for a patient/appointment and closes visits with lifecycle timestamps."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/visits.routes.js:14"
+    condition: "Visit is linked to an appointment."
+    behavior: "Unique appointment relationship allows at most one visit for an appointment."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/routes/visits.routes.js:16"
+    trigger: "Visit is missing or cannot be closed in its current state."
+    outcome: "Returns not-found or transition error."
+    contract: "Standard JSON error envelope; only ADMIN/DOCTOR/NURSE can close."
+    must_preserve: true
+concurrency:
+  model: async

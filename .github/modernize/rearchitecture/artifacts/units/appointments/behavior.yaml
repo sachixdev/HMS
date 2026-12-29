@@ -1,0 +1,26 @@
+unit: appointments
+side_effects:
+  - source_loc: "backend/src/services/appointment.service.js:1"
+    effect: "Books/reschedules/cancels appointments and records lifecycle audit entries."
+    must_preserve: true
+  - source_loc: "backend/src/routes/appointments.routes.js:18"
+    effect: "Appointment check-in may create a visit and queue entry."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/appointments.routes.js:14"
+    condition: "Requested doctor/date/time slot is already active."
+    behavior: "Rejects duplicate active booking; cancelled/no-show/completed slots do not occupy the active slot."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/routes/appointments.routes.js:16"
+    trigger: "Invalid appointment transition, invalid input, or unavailable slot."
+    outcome: "Returns validation/conflict/not-found error."
+    contract: "Standard JSON error envelope with 400/404/409 status."
+    must_preserve: true
+concurrency:
+  model: async
+  tx_boundary:
+    source_loc: "backend/src/services/appointment.service.js:1"
+    scope: "Appointment lifecycle operations coordinate relational updates with their associated visit/queue side effects."
+    isolation: "MySQL transaction default"
+    must_preserve: true

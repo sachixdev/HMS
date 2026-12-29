@@ -1,0 +1,9 @@
+unit: doctors-page
+bindings:
+  - type: route-declaration
+    name: "Static /doctors.html page and doctors.js module"
+    source_loc: "frontend/doctors.html:164"
+    target: "doctors page"
+    must_appear_in_target: true
+    notes: "Uses shared shell/API modules."
+runtime_config: []

@@ -1,0 +1,18 @@
+unit: dashboard-page
+side_effects:
+  - source_loc: "frontend/js/dashboard.js:198"
+    effect: "Loads overview and department/priority/appointment analytics and refreshes on live events."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/dashboard.js:215"
+    condition: "Department or analytics request fails."
+    behavior: "Keeps the shell usable and tolerates unavailable dashboard sections."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/dashboard.js:198"
+    trigger: "API call is unauthorized or unavailable."
+    outcome: "Shared API client clears expired token/redirects; page handles optional dashboard failures."
+    contract: "Authenticated analytics REST API."
+    must_preserve: true
+concurrency:
+  model: async

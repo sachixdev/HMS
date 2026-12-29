@@ -1,0 +1,40 @@
+{
+  "name": "mediqueue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MediQueue - Hospital Management System Using Priority Queue in C++ (academic prototype, fictional data only)",
+  "type": "module",
+  "workspaces": [
+    "backend"
+  ],
+  "scripts": {
+    "db:init": "node database/scripts/init.js",
+    "db:migrate": "node database/scripts/migrate.js",
+    "db:bootstrap": "node database/scripts/bootstrap.js",
+    "db:clear-demo": "node database/scripts/clear-demo.js",
+    "db:seed": "node database/scripts/seed.js",
+    "db:reset": "node database/scripts/init.js && node database/scripts/migrate.js && node database/scripts/seed.js",
+    "db:export-seed": "node database/scripts/export-seed.js",
+    "db:verify": "node --test tests/db/",
+    "engine:build": "node scripts/build-engine.js",
+    "engine:test": "node --test tests/engine/",
+    "engine:bench": "node scripts/benchmark-engine.js",
+    "test:db": "node --test tests/db/",
+    "test:engine": "node --test tests/engine/",
+    "test:api": "npm --workspace backend test",
+    "test": "node --test tests/db/ tests/engine/",
+    "start": "npm --workspace backend run start",
+    "dev": "npm --workspace backend run dev"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bootstrap": "^5.3.9",
+    "bootstrap-icons": "^1.13.2",
+    "chart.js": "^4.6.4"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
+  }
+}

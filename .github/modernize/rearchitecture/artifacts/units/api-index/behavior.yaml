@@ -1,0 +1,18 @@
+unit: api-index
+side_effects:
+  - source_loc: "backend/src/app.js:27"
+    effect: "Applies no-store headers, disables ETags, and serves the static frontend and local vendor assets."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/server.js:20"
+    condition: "Database or engine startup checks fail."
+    behavior: "Server remains available; health/scheduling paths report readiness and the engine retries."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/app.js:132"
+    trigger: "Request does not match a static asset or API route."
+    outcome: "Passes through not-found and centralized error handlers."
+    contract: "JSON API errors use the standard error envelope."
+    must_preserve: true
+concurrency:
+  model: async

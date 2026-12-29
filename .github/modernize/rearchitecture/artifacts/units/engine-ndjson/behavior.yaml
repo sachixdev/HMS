@@ -1,0 +1,18 @@
+unit: engine-ndjson
+side_effects:
+  - source_loc: "cpp-engine/src/main.cpp:20"
+    effect: "Maintains an in-memory independent Max Heap per department and emits one response line per valid request."
+    must_preserve: true
+branches:
+  - source_loc: "cpp-engine/src/protocol/ProtocolHandler.cpp:1"
+    condition: "Command inserts, extracts, reprioritizes, rebuilds, queries, or shuts down a heap."
+    behavior: "Dispatches the command and returns a snapshot/result or structured error."
+    must_preserve: true
+error_paths:
+  - source_loc: "cpp-engine/src/main.cpp:34"
+    trigger: "A command line is malformed or semantically invalid."
+    outcome: "Writes a structured JSON error response and continues processing later lines."
+    contract: "NDJSON stdout; diagnostics remain on stderr."
+    must_preserve: true
+concurrency:
+  model: sync

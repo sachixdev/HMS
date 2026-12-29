@@ -1,0 +1,22 @@
+unit: login-page
+side_effects:
+  - source_loc: "frontend/js/login.js:33"
+    effect: "Submits credentials to the auth API and stores the returned bearer token in tab-scoped sessionStorage."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/login.js:21"
+    condition: "Email/password is blank or a safe same-origin next path is present."
+    behavior: "Shows inline validation/focuses the missing field; otherwise returns to safe path or role home."
+    must_preserve: true
+  - source_loc: "frontend/js/login.js:43"
+    condition: "Login is rate limited or credentials are rejected."
+    behavior: "Displays a user-facing error, clears password input, and keeps the login page."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/login.js:43"
+    trigger: "Authentication request fails."
+    outcome: "Shows a generic server message or rate-limit notice."
+    contract: "No credential cookie is issued; browser token remains tab-scoped."
+    must_preserve: true
+concurrency:
+  model: async

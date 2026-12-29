@@ -1,0 +1,9 @@
+unit: engine-ndjson
+bindings:
+  - type: convention
+    name: "Persistent stdin/stdout NDJSON protocol"
+    source_loc: "cpp-engine/src/main.cpp:20"
+    target: "ProtocolHandler::handleLine"
+    must_appear_in_target: true
+    notes: "Windows standard streams use binary mode; stdout is reserved for protocol responses."
+runtime_config: []

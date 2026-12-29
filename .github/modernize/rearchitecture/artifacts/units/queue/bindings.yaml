@@ -1,0 +1,9 @@
+unit: queue
+bindings:
+  - type: route-declaration
+    name: "Queue reads and lifecycle actions under /api/queue"
+    source_loc: "backend/src/routes/queue.routes.js:16"
+    target: "queueController"
+    must_appear_in_target: true
+    notes: "Role checks differ by action; clinical operations require DOCTOR/NURSE or explicit action roles."
+runtime_config: []

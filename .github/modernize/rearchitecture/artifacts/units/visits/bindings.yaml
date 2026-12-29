@@ -1,0 +1,9 @@
+unit: visits
+bindings:
+  - type: route-declaration
+    name: "GET/POST /api/visits and POST /:id/close"
+    source_loc: "backend/src/routes/visits.routes.js:13"
+    target: "visitController"
+    must_appear_in_target: true
+    notes: "Creation is ADMIN/RECEPTIONIST; closing is ADMIN/DOCTOR/NURSE."
+runtime_config: []

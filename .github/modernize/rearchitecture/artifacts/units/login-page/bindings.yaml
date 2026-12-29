@@ -1,0 +1,9 @@
+unit: login-page
+bindings:
+  - type: listener
+    name: "Login form submit and password visibility toggle"
+    source_loc: "frontend/js/login.js:24"
+    target: "login form controls"
+    must_appear_in_target: true
+    notes: "ES module binds form and toggle events; redirect is constrained to a same-origin path."
+runtime_config: []

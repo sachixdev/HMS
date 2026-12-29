@@ -1,0 +1,18 @@
+unit: departments
+side_effects:
+  - source_loc: "backend/src/services/department.service.js:1"
+    effect: "Creates or updates department records and audit entries."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/departments.routes.js:12"
+    condition: "Caller lists departments or requests one department by ID."
+    behavior: "All staff can read; only ADMIN can create or update."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/routes/departments.routes.js:14"
+    trigger: "Department input is invalid, a unique code/name conflicts, or role is insufficient."
+    outcome: "Returns validation/conflict or authorization error."
+    contract: "400 validation; 401 unauthenticated; 403 forbidden; conflict uses API error envelope."
+    must_preserve: true
+concurrency:
+  model: async

@@ -1,0 +1,22 @@
+unit: realtime-events
+side_effects:
+  - source_loc: "backend/src/realtime/socket.js:29"
+    effect: "Assigns anonymous display sockets to the sanitized public room and authenticated staff to staff/department rooms."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/realtime/socket.js:31"
+    condition: "Handshake explicitly requests publicDisplay."
+    behavior: "Socket remains in the public display room even if a staff token is supplied."
+    must_preserve: true
+  - source_loc: "backend/src/realtime/socket.js:61"
+    condition: "Staff requests join:department or leave:department."
+    behavior: "Validates the department ID and acknowledges success/error."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/realtime/socket.js:39"
+    trigger: "Bearer token lookup fails."
+    outcome: "Logs a warning and accepts the socket as public; no staff rooms are joined."
+    contract: "Socket connection is public-only."
+    must_preserve: true
+concurrency:
+  model: async

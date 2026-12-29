@@ -1,0 +1,22 @@
+unit: queue-page
+side_effects:
+  - source_loc: "frontend/js/queue.js:307"
+    effect: "Calls next patient and supports reprioritize, consultation, completion, requeue, transfer, cancel, and check-in."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/queue.js:311"
+    condition: "Queue is empty or engine/API is unavailable."
+    behavior: "Shows an empty-queue message or actionable error."
+    must_preserve: true
+  - source_loc: "frontend/js/queue.js:680"
+    condition: "A live queue event contains a token ID."
+    behavior: "Displays a staff toast and refreshes queue state."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/queue.js:312"
+    trigger: "Queue action fails."
+    outcome: "Shows API error and retains server-confirmed state."
+    contract: "Queue REST and Socket.IO contracts."
+    must_preserve: true
+concurrency:
+  model: async

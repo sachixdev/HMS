@@ -1,0 +1,15 @@
+unit: api-index
+bindings:
+  - type: route-declaration
+    name: "Express application and /api router"
+    source_loc: "backend/src/app.js:119"
+    target: "createApp and apiRouter"
+    must_appear_in_target: true
+    notes: "Applies global middleware, serves the frontend, and mounts the API router."
+runtime_config:
+  - key: "HOST / PORT"
+    source_loc: "backend/src/config/env.js:31"
+    source: env
+    default_value: "127.0.0.1 / 3000"
+    must_appear_in_target: true
+    notes: "Controls the HTTP listener address."

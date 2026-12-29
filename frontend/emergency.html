@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Emergency queue • MediQueue</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme-init.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#mq-main">Skip to main content</a>
+  <aside id="mq-sidebar"></aside>
+  <div class="mq-main-wrap">
+    <header id="mq-topbar"></header>
+    <main id="mq-main" class="mq-main" tabindex="-1">
+      <div id="em-alert" class="alert alert-danger d-none" role="alert"></div>
+
+      <section class="mq-card mb-3 em-controls-card" aria-labelledby="em-controls-title">
+        <div class="mq-card-body">
+          <h2 class="visually-hidden" id="em-controls-title">Emergency queue controls</h2>
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <div class="me-auto">
+              <div class="fw-semibold"><i class="bi bi-exclamation-triangle-fill text-danger me-1" aria-hidden="true"></i>Emergency department queue</div>
+              <div class="small text-body-secondary">The heap always serves the highest priority first. Escalated patients jump ahead of lower priorities.</div>
+            </div>
+            <button type="button" class="btn btn-warning" id="btn-em-escalate"><i class="bi bi-lightning-charge-fill me-1" aria-hidden="true"></i>Escalation demonstration</button>
+            <button type="button" class="btn btn-primary" id="btn-em-call-next"><i class="bi bi-megaphone me-1" aria-hidden="true"></i>Call next patient</button>
+            <button type="button" class="btn btn-outline-primary" id="btn-em-checkin"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Check in patient</button>
+            <button type="button" class="btn btn-outline-secondary" id="btn-em-refresh"><i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh</button>
+          </div>
+          <div class="d-flex flex-wrap gap-3 align-items-center mt-3" id="em-meta"></div>
+          <p class="mq-form-hint mt-2 mb-0">This page is a focused view of the Emergency department. It uses the same real C++ engine as the main queue board.</p>
+        </div>
+      </section>
+
+      <div class="row g-3 em-layout mq-grid-gaps">
+        <div class="col-xl-8">
+          <section class="mq-card" aria-labelledby="em-waiting-title">
+            <div class="mq-card-head">
+              <h2 class="mq-card-title" id="em-waiting-title"><i class="bi bi-people me-1" aria-hidden="true"></i>Waiting in Emergency <span class="badge text-bg-secondary ms-1" id="em-waiting-count">0</span></h2>
+              <span class="small text-body-secondary">Order = real heap service order</span>
+            </div>
+            <div class="mq-card-body" id="em-waiting-list"><div class="mq-empty">No patients are waiting in Emergency right now.</div></div>
+          </section>
+
+          <section class="mq-card mt-3" aria-labelledby="em-called-title">
+            <div class="mq-card-head">
+              <h2 class="mq-card-title" id="em-called-title"><i class="bi bi-megaphone me-1" aria-hidden="true"></i>Called <span class="badge text-bg-warning ms-1" id="em-called-count">0</span></h2>
+            </div>
+            <div class="mq-card-body" id="em-called-list"><div class="mq-empty">No patients are called right now.</div></div>
+          </section>
+
+          <section class="mq-card mt-3" aria-labelledby="em-consult-title">
+            <div class="mq-card-head">
+              <h2 class="mq-card-title" id="em-consult-title"><i class="bi bi-clipboard2-pulse me-1" aria-hidden="true"></i>In consultation <span class="badge text-bg-success ms-1" id="em-consult-count">0</span></h2>
+            </div>
+            <div class="mq-card-body" id="em-consult-list"><div class="mq-empty">No consultation in progress.</div></div>
+          </section>
+        </div>
+
+        <div class="col-xl-4">
+          <section class="mq-card mb-3" aria-labelledby="em-result-title">
+            <div class="mq-card-head">
+              <h2 class="mq-card-title" id="em-result-title"><i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Escalation result</h2>
+              <a href="/dsa.html" class="small link-primary">Open lab</a>
+            </div>
+            <div class="mq-card-body" id="em-result-box" aria-live="polite">
+              <div class="mq-empty"><i class="bi bi-lightning-charge" aria-hidden="true"></i>Run an escalation demonstration to see how the C++ Max Heap moves the patient.</div>
+            </div>
+          </section>
+
+          <section class="mq-card" aria-labelledby="em-how-title">
+            <div class="mq-card-head"><h2 class="mq-card-title" id="em-how-title">How the demonstration works</h2></div>
+            <div class="mq-card-body small text-body-secondary">
+              <ol class="ps-3 mb-2">
+                <li>Choose a waiting Emergency patient.</li>
+                <li>The priority is raised to level 5 (Critical) with a recorded reason.</li>
+                <li>The real C++ engine updates the Max Heap and returns the old and new heap positions.</li>
+                <li>The waiting list refreshes in the new service order.</li>
+              </ol>
+              <p class="mb-0">Every action is stored in queue history and the audit log.</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Escalation demonstration modal -->
+  <div class="modal fade" id="em-escalate-modal" tabindex="-1" aria-labelledby="em-escalate-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content">
+        <form id="em-escalate-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="em-escalate-title">Emergency escalation demonstration</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="em-escalate-alert" class="alert alert-danger d-none" role="alert"></div>
+            <div class="mb-3">
+              <label class="form-label" for="em-escalate-entry">Waiting patient <span aria-hidden="true">*</span></label>
+              <select class="form-select" id="em-escalate-entry" required></select>
+              <div class="form-text">Patients near the bottom of the waiting list show the biggest heap movement.</div>
+            </div>
+            <div class="mb-3">
+              <span class="form-label d-block">New priority</span>
+              <span class="mq-prio mq-prio-5">Critical (level 5)</span>
+              <span class="form-text ms-2">The emergency demonstration always escalates to level 5.</span>
+            </div>
+            <div class="mb-2">
+              <label class="form-label" for="em-escalate-reason">Reason <span aria-hidden="true">*</span></label>
+              <textarea class="form-control" id="em-escalate-reason" rows="2" minlength="5" maxlength="255" required></textarea>
+              <div class="form-text">Recorded in queue history and the audit log.</div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-warning" id="em-escalate-submit"><i class="bi bi-lightning-charge-fill me-1" aria-hidden="true"></i>Escalate with the C++ engine</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Emergency check-in modal -->
+  <div class="modal fade" id="em-checkin-modal" tabindex="-1" aria-labelledby="em-checkin-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="em-checkin-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="em-checkin-title">Check in patient — Emergency</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="em-checkin-alert" class="alert alert-danger d-none" role="alert"></div>
+            <div class="mb-3">
+              <label class="form-label" for="em-checkin-search">Find patient by name, code or phone</label>
+              <div class="input-group">
+                <input class="form-control" id="em-checkin-search" maxlength="100" placeholder="Search registered patients…" autocomplete="off">
+                <button class="btn btn-outline-secondary" type="button" id="em-checkin-search-btn"><i class="bi bi-search" aria-hidden="true"></i><span class="visually-hidden">Search</span></button>
+              </div>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="em-checkin-patient">Patient <span aria-hidden="true">*</span></label>
+              <select class="form-select" id="em-checkin-patient" required><option value="">Search first…</option></select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label" for="em-checkin-complaint">Chief complaint</label>
+              <textarea class="form-control" id="em-checkin-complaint" rows="2" maxlength="500" placeholder="e.g. Sudden chest pain"></textarea>
+            </div>
+            <p class="mq-form-hint mb-0">The new token starts at Routine priority. Clinical staff can escalate it with a reason.</p>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="em-checkin-submit"><i class="bi bi-ticket-perforated me-1" aria-hidden="true"></i>Generate token</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Complete consultation modal -->
+  <div class="modal fade" id="em-complete-modal" tabindex="-1" aria-labelledby="em-complete-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <form id="em-complete-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="em-complete-title">Complete consultation</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="em-complete-alert" class="alert alert-danger d-none" role="alert"></div>
+            <p class="small mb-3" id="em-complete-entry-line"></p>
+            <div class="mb-2">
+              <label class="form-label" for="em-complete-notes">Consultation notes (optional)</label>
+              <textarea class="form-control" id="em-complete-notes" rows="3" maxlength="4000" placeholder="If provided, a consultation-note medical record is created."></textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-success" id="em-complete-submit"><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Mark completed</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/emergency.js" type="module"></script>
+</body>
+</html>

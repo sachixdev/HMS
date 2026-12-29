@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Doctors • MediQueue</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme-init.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#mq-main">Skip to main content</a>
+  <aside id="mq-sidebar"></aside>
+  <div class="mq-main-wrap">
+    <header id="mq-topbar"></header>
+    <main id="mq-main" class="mq-main" tabindex="-1">
+      <div id="doctors-alert" class="alert alert-danger d-none" role="alert"></div>
+
+      <section class="mq-card mb-3" aria-labelledby="doctor-filter-title">
+        <div class="mq-card-head">
+          <h2 class="mq-card-title" id="doctor-filter-title"><i class="bi bi-funnel me-1" aria-hidden="true"></i>Find a doctor</h2>
+          <button type="button" class="btn btn-primary d-none" id="btn-add-doctor"><i class="bi bi-person-plus me-1" aria-hidden="true"></i>Add doctor</button>
+        </div>
+        <div class="mq-card-body">
+          <form id="doctor-filter-form" class="row g-2 align-items-end" role="search">
+            <div class="col-md-4">
+              <label class="form-label" for="doctor-search">Name or specialization</label>
+              <input type="search" class="form-control" id="doctor-search" maxlength="100" placeholder="e.g. Mehta or Cardiology">
+            </div>
+            <div class="col-6 col-md-3">
+              <label class="form-label" for="doctor-department">Department</label>
+              <select class="form-select" id="doctor-department"><option value="">All departments</option></select>
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label" for="doctor-available">Availability</label>
+              <select class="form-select" id="doctor-available">
+                <option value="">All</option>
+                <option value="true">Available</option>
+                <option value="false">Unavailable</option>
+              </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+              <button class="btn btn-outline-primary flex-grow-1" type="submit"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</button>
+              <button class="btn btn-outline-secondary" type="button" id="doctor-filter-reset">Reset</button>
+            </div>
+          </form>
+          <p class="mq-form-hint mt-2" id="doctor-filter-hint">Search by name or specialization. Each doctor's weekly schedule is shown from the details panel.</p>
+        </div>
+      </section>
+
+      <section class="mq-card" aria-labelledby="doctor-list-title">
+        <div class="mq-card-head">
+          <h2 class="mq-card-title" id="doctor-list-title">Doctors</h2>
+          <span class="small text-body-secondary" id="doctor-count" aria-live="polite"></span>
+        </div>
+        <div class="mq-card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mq-table mb-0 align-middle">
+              <thead>
+                <tr>
+                  <th scope="col">Doctor</th>
+                  <th scope="col">Department</th>
+                  <th scope="col">Specialization</th>
+                  <th scope="col">Room</th>
+                  <th scope="col">Availability</th>
+                  <th scope="col" class="text-end">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="doctor-rows"><tr><td colspan="6" class="mq-empty">No doctors match the current filter.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="mq-card-head border-top border-bottom-0">
+          <span class="small text-body-secondary" id="doctor-page-info"></span>
+          <div class="btn-group" role="group" aria-label="Pagination">
+            <button class="btn btn-sm btn-outline-secondary" id="doctor-prev" type="button"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</button>
+            <button class="btn btn-sm btn-outline-secondary" id="doctor-next" type="button">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add doctor modal (ADMIN) -->
+  <div class="modal fade" id="add-doctor-modal" tabindex="-1" aria-labelledby="add-doctor-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <form id="add-doctor-form" novalidate>
+          <div class="modal-header">
+            <h2 class="modal-title fs-5" id="add-doctor-title">Add a doctor</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div id="add-doctor-alert" class="alert alert-danger d-none" role="alert"></div>
+            <p class="mq-form-hint">This creates the staff login account and the doctor profile together. Share the initial password with the doctor directly; the password is never shown again.</p>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label" for="doc-fullname">Full name <span aria-hidden="true">*</span></label>
+                <input class="form-control" id="doc-fullname" required maxlength="100" placeholder="Dr. Full Name" autocomplete="off">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="doc-email">E-mail <span aria-hidden="true">*</span></label>
+                <input class="form-control" id="doc-email" type="email" required maxlength="120" autocomplete="off">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="doc-password">Initial password <span aria-hidden="true">*</span></label>
+                <input class="form-control" id="doc-password" type="password" required minlength="8" maxlength="72" autocomplete="new-password">
+                <div class="form-text">8 to 72 characters, with at least one letter and one digit.</div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="doc-phone">Phone</label>
+                <input class="form-control" id="doc-phone" maxlength="20" autocomplete="off" placeholder="+91-90000-00000">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="doc-department">Department <span aria-hidden="true">*</span></label>
+                <select class="form-select" id="doc-department" required></select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="doc-specialization">Specialization <span aria-hidden="true">*</span></label>
+                <input class="form-control" id="doc-specialization" required maxlength="120" autocomplete="off">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="doc-license">License number <span aria-hidden="true">*</span></label>
+                <input class="form-control" id="doc-license" required maxlength="40" autocomplete="off" placeholder="MQ-LIC-1001">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label" for="doc-room">Room number</label>
+                <input class="form-control" id="doc-room" maxlength="16" autocomplete="off">
+              </div>
+              <div class="col-12">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="doc-isavailable" checked>
+                  <label class="form-check-label" for="doc-isavailable">Available for patients</label>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="add-doctor-submit"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Create doctor</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Schedule modal -->
+  <div class="modal fade" id="schedule-modal" tabindex="-1" aria-labelledby="schedule-title" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="schedule-title">Weekly schedule</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="schedule-body"><div class="mq-empty">Loading…</div></div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/js/doctors.js" type="module"></script>
+</body>
+</html>

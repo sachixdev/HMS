@@ -1,0 +1,9 @@
+unit: queue-page
+bindings:
+  - type: route-declaration
+    name: "Static /queue.html page and queue.js module"
+    source_loc: "frontend/queue.html:277"
+    target: "queue management page"
+    must_appear_in_target: true
+    notes: "Uses shared API/shell and live Socket.IO updates."
+runtime_config: []

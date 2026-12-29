@@ -1,0 +1,9 @@
+unit: dsa-page
+bindings:
+  - type: route-declaration
+    name: "Static /dsa.html page and dsa.js module"
+    source_loc: "frontend/dsa.html:246"
+    target: "priority queue lab page"
+    must_appear_in_target: true
+    notes: "Uses shared shell/API and visualizes heap operations."
+runtime_config: []

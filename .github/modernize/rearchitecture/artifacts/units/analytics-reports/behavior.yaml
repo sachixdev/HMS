@@ -1,0 +1,18 @@
+unit: analytics-reports
+side_effects:
+  - source_loc: "backend/src/controllers/analytics.controller.js:53"
+    effect: "Streams CSV report output and explicitly marks the response no-store."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/analytics.routes.js:8"
+    condition: "Analytics query range/type or report type determines aggregation and report authorization."
+    behavior: "Validates query parameters and applies report-type role rules."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/routes/analytics.routes.js:18"
+    trigger: "Unknown report type, invalid range, or insufficient role."
+    outcome: "Returns validation or authorization error."
+    contract: "Standard JSON error envelope; successful report is CSV with download headers."
+    must_preserve: true
+concurrency:
+  model: async

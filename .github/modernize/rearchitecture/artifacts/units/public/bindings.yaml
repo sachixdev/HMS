@@ -1,0 +1,9 @@
+unit: public
+bindings:
+  - type: route-declaration
+    name: "GET /api/public/display and /departments/:code"
+    source_loc: "backend/src/routes/public.routes.js:9"
+    target: "publicController"
+    must_appear_in_target: true
+    notes: "Anonymous read-only public queue/display interface."
+runtime_config: []

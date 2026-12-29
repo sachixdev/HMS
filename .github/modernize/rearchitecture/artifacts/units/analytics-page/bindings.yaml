@@ -1,0 +1,9 @@
+unit: analytics-page
+bindings:
+  - type: route-declaration
+    name: "Static /analytics.html page and analytics.js module"
+    source_loc: "frontend/analytics.html:117"
+    target: "analytics and reports page"
+    must_appear_in_target: true
+    notes: "Uses local Chart.js, API client, shell, and CSV download helper."
+runtime_config: []

@@ -1,0 +1,23 @@
+unit: users-audit
+side_effects:
+  - source_loc: "backend/src/services/user.service.js:1"
+    effect: "Creates/updates staff accounts and password resets with audit logging."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/users.routes.js:11"
+    condition: "Caller is an authenticated ADMIN."
+    behavior: "Allows user administration and audit-log reads; other roles are rejected."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/routes/users.routes.js:13"
+    trigger: "Requested user data is invalid, duplicate, or not found."
+    outcome: "Returns validation/conflict/not-found error."
+    contract: "Standard JSON error envelope with 400/401/403/404 status."
+    must_preserve: true
+concurrency:
+  model: async
+  tx_boundary:
+    source_loc: "backend/src/services/user.service.js:1"
+    scope: "Protects administrator and user-account state changes with MySQL transactions where required."
+    isolation: "MySQL transaction default"
+    must_preserve: true

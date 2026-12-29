@@ -1,0 +1,104 @@
+{
+  "engine": "cpp-engine/build/mediqueue_engine.exe",
+  "sizes": [
+    {
+      "n": 100,
+      "insert": {
+        "totalMs": 61.619,
+        "perOpMs": 0.616
+      },
+      "updatePriority": {
+        "totalMs": 64.652,
+        "perOpMs": 0.647
+      },
+      "listOrdered": {
+        "totalMs": 4.782,
+        "perOpMs": 0.048,
+        "size": 100
+      },
+      "remove": {
+        "count": 50,
+        "totalMs": 32.235,
+        "perOpMs": 0.645,
+        "remaining": 50
+      },
+      "rebuild": {
+        "totalMs": 9.548,
+        "perOpMs": 0.095,
+        "heapSize": 100
+      },
+      "extract": {
+        "totalMs": 75.429,
+        "perOpMs": 0.754
+      }
+    },
+    {
+      "n": 1000,
+      "insert": {
+        "totalMs": 457.809,
+        "perOpMs": 0.458
+      },
+      "updatePriority": {
+        "totalMs": 455.358,
+        "perOpMs": 0.455
+      },
+      "listOrdered": {
+        "totalMs": 77.6,
+        "perOpMs": 0.078,
+        "size": 1000
+      },
+      "remove": {
+        "count": 500,
+        "totalMs": 234.915,
+        "perOpMs": 0.47,
+        "remaining": 500
+      },
+      "rebuild": {
+        "totalMs": 51.515,
+        "perOpMs": 0.052,
+        "heapSize": 1000
+      },
+      "extract": {
+        "totalMs": 788.627,
+        "perOpMs": 0.789
+      }
+    },
+    {
+      "n": 10000,
+      "insert": {
+        "totalMs": 4248.288,
+        "perOpMs": 0.425
+      },
+      "updatePriority": {
+        "totalMs": 4263.858,
+        "perOpMs": 0.426
+      },
+      "listOrdered": {
+        "totalMs": 1244.219,
+        "perOpMs": 0.124,
+        "size": 10000
+      },
+      "remove": {
+        "count": 5000,
+        "totalMs": 2082.755,
+        "perOpMs": 0.417,
+        "remaining": 5000
+      },
+      "rebuild": {
+        "totalMs": 361.047,
+        "perOpMs": 0.036,
+        "heapSize": 10000
+      },
+      "extract": {
+        "totalMs": 9493.942,
+        "perOpMs": 0.949
+      }
+    }
+  ],
+  "engineVersion": "1.0.0",
+  "protocolVersion": 2,
+  "recordedAt": "2026-12-29T07:49:31.122Z",
+  "platform": "win32 x64",
+  "node": "v26.15.1",
+  "note": "Wall-clock round-trip time over NDJSON stdio on this machine, one request at a time. Includes pipe and JSON overhead. Not a theoretical complexity bound."
+}

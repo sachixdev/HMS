@@ -1,0 +1,30 @@
+unit: auth
+side_effects:
+  - source_loc: "backend/src/controllers/auth.controller.js:10"
+    effect: "Issues a random bearer credential while storing only its SHA-256 digest; login audit and last-login update are transactional."
+    must_preserve: true
+  - source_loc: "backend/src/controllers/auth.controller.js:22"
+    effect: "Revokes the caller's token on logout."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/services/auth.service.js:25"
+    condition: "Unknown email, wrong password, or inactive user."
+    behavior: "Returns the same generic invalid-credentials response."
+    must_preserve: true
+  - source_loc: "backend/src/services/auth-token.service.js:25"
+    condition: "Token is unknown, expired, or belongs to an inactive account."
+    behavior: "Rejects authentication; inactive-user tokens are revoked."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/middleware/auth.js:27"
+    trigger: "Protected request has no valid Bearer token."
+    outcome: "Returns 401 UNAUTHORIZED."
+    contract: "JSON error envelope; no Set-Cookie response."
+    must_preserve: true
+concurrency:
+  model: async
+  tx_boundary:
+    source_loc: "backend/src/services/auth.service.js:43"
+    scope: "Update last_login_at and insert successful-login audit entry atomically; token insertion follows after commit."
+    isolation: "MySQL transaction default"
+    must_preserve: true

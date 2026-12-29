@@ -1,0 +1,9 @@
+unit: dsa
+bindings:
+  - type: route-declaration
+    name: "Heap, trace, stats, and demo-heap routes under /api/dsa"
+    source_loc: "backend/src/routes/dsa.routes.js:12"
+    target: "dsaController"
+    must_appear_in_target: true
+    notes: "Includes read-only operational views and stateful demonstration commands."
+runtime_config: []

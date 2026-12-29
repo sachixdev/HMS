@@ -1,0 +1,18 @@
+unit: health
+side_effects:
+  - source_loc: "backend/src/services/health.service.js:1"
+    effect: "Reports database and scheduling-engine readiness and diagnostic metadata."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/health.routes.js:7"
+    condition: "Health probe selects liveness, database, or engine status."
+    behavior: "Returns the corresponding readiness result without requiring staff authentication."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/controllers/health.controller.js:1"
+    trigger: "Database or engine probe fails."
+    outcome: "Returns an unhealthy/degraded status and safe error details."
+    contract: "Health JSON response; server process remains running."
+    must_preserve: true
+concurrency:
+  model: async

@@ -1,0 +1,9 @@
+unit: patients-page
+bindings:
+  - type: route-declaration
+    name: "Static /patients.html page and patients.js module"
+    source_loc: "frontend/patients.html:210"
+    target: "patients page"
+    must_appear_in_target: true
+    notes: "Uses shared API and shell modules; role-specific actions are also enforced by the API."
+runtime_config: []

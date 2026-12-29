@@ -1,0 +1,18 @@
+unit: emergency-page
+side_effects:
+  - source_loc: "frontend/js/emergency.js:231"
+    effect: "Submits priority-5 override and emergency queue lifecycle commands."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/emergency.js:196"
+    condition: "No emergency queue entries are waiting."
+    behavior: "Shows an explicit empty-state notice instead of a failed call action."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/emergency.js:299"
+    trigger: "Queue is empty, engine unavailable, or action is rejected."
+    outcome: "Shows queue-empty information or the API error."
+    contract: "Authenticated queue API error envelope."
+    must_preserve: true
+concurrency:
+  model: async

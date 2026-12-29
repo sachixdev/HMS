@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in • MediQueue</title>
+  <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <script src="/js/theme-init.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#login-form">Skip to sign-in form</a>
+  <div class="mq-login-hero">
+    <section class="mq-login-brand flex-fill" aria-labelledby="login-hero-title">
+      <div class="d-flex align-items-center gap-2 mb-4">
+        <span class="mq-brand-mark"><i class="bi bi-heart-pulse-fill" aria-hidden="true"></i></span>
+        <span class="fw-bold fs-5">MediQueue</span>
+      </div>
+      <h1 id="login-hero-title">Hospital Management System<br>Using Priority Queue in C++</h1>
+      <p class="lead mt-3 mb-4 opacity-75">
+        Patients are served by clinical priority, with FIFO order for equal priority.
+        The scheduling order is decided by a real C++ binary Max Heap engine.
+      </p>
+      <div class="mq-login-feature-list">
+        <div class="mq-login-feature"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Live departmental queues with real-time WebSocket updates</span></div>
+        <div class="mq-login-feature"><i class="bi bi-arrow-up-circle" aria-hidden="true"></i><span>Priority escalation with full clinical audit trail</span></div>
+        <div class="mq-login-feature"><i class="bi bi-calendar2-check" aria-hidden="true"></i><span>Appointments, visits, medical records &amp; CSV reports</span></div>
+        <div class="mq-login-feature"><i class="bi bi-diagram-3" aria-hidden="true"></i><span>Priority Queue Lab with live C++ Max Heap visualiser</span></div>
+      </div>
+    </section>
+
+    <section class="mq-login-panel flex-fill" aria-labelledby="login-title">
+      <div class="mq-login-card">
+        <h2 class="h3 fw-bold mb-1" id="login-title">Staff sign in</h2>
+        <p class="text-body-secondary mb-4">Use your hospital account.</p>
+
+        <div id="login-alert" class="alert alert-danger d-none" role="alert" aria-live="assertive"></div>
+
+        <form id="login-form" novalidate>
+          <div class="mb-3">
+            <label class="form-label" for="login-email">E-mail address</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-envelope" aria-hidden="true"></i></span>
+              <input type="email" class="form-control" id="login-email" name="email" autocomplete="username" required maxlength="120" placeholder="name@mediqueue.test">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="login-password">Password</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="bi bi-lock" aria-hidden="true"></i></span>
+              <input type="password" class="form-control" id="login-password" name="password" autocomplete="current-password" required maxlength="200">
+              <button class="btn btn-outline-secondary" type="button" id="toggle-password" aria-label="Show password" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary w-100 py-2" id="login-submit">
+            <i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Sign in
+          </button>
+        </form>
+
+        <div class="mt-4 p-3 rounded border small bg-body-tertiary">
+          <div class="fw-semibold mb-1"><i class="bi bi-shield-check me-1 text-primary" aria-hidden="true"></i>System access</div>
+          <ul class="list-unstyled mb-0 small text-body-secondary">
+            <li class="mb-1"><i class="bi bi-person-vcard me-1" aria-hidden="true"></i>Staff accounts and departments are managed by the administrator in <strong>Settings &amp; audit</strong>.</li>
+            <li><i class="bi bi-funnel me-1" aria-hidden="true"></i>Patients are registered at the front desk through the <strong>Patients</strong> page.</li>
+          </ul>
+        </div>
+
+        <div class="mt-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <a href="/display.html" class="small link-primary text-decoration-none fw-medium"><i class="bi bi-tv me-1" aria-hidden="true"></i>Public live token display</a>
+          <span class="small text-body-secondary">MediQueue HMS • Role-based access</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/js/login.js" type="module"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+unit: realtime-events
+bindings:
+  - type: listener
+    name: "Socket.IO handshake middleware and connection/event handlers"
+    source_loc: "backend/src/realtime/socket.js:31"
+    target: "initRealtime"
+    must_appear_in_target: true
+    notes: "Handshake credential is auth.accessToken; staff/public room membership differs."
+runtime_config: []

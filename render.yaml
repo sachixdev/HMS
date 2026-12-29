@@ -1,0 +1,74 @@
+# Render Blueprint for MediQueue (Backend + C++17 Scheduling Engine).
+# Deploy via Render Dashboard -> New -> Blueprint and fill in the sync: false secrets.
+services:
+  - type: web
+    name: mediqueue-api
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: PORT
+        value: 3000
+      - key: APP_NAME
+        value: MediQueue
+      - key: TRUST_PROXY
+        value: 1
+      - key: ENGINE_PATH
+        value: cpp-engine/build/mediqueue_engine
+      - key: ENGINE_REQUEST_TIMEOUT_MS
+        value: 10000
+      - key: ENGINE_MAX_RESTARTS
+        value: 5
+      - key: ENGINE_RESTART_DELAY_MS
+        value: 300
+      - key: ENGINE_RESTART_WINDOW_MS
+        value: 60000
+      - key: DB_CONNECTION_LIMIT
+        value: 5
+      - key: DB_CONNECT_TIMEOUT_MS
+        value: 10000
+      - key: AUTH_TOKEN_TTL_MS
+        value: 28800000
+      - key: BCRYPT_ROUNDS
+        value: 10
+      - key: LOGIN_RATE_LIMIT_WINDOW_MS
+        value: 900000
+      - key: LOGIN_RATE_LIMIT_MAX
+        value: 10
+      - key: PUBLIC_RATE_LIMIT_WINDOW_MS
+        value: 60000
+      - key: PUBLIC_RATE_LIMIT_MAX
+        value: 120
+      - key: API_RATE_LIMIT_WINDOW_MS
+        value: 900000
+      - key: API_RATE_LIMIT_MAX
+        value: 1200
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_SSL
+        value: false
+      - key: DB_SSL_REJECT_UNAUTHORIZED
+        value: true
+      - key: DB_SSL_CA
+        sync: false
+      - key: INITIAL_ADMIN_NAME
+        value: System Administrator
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

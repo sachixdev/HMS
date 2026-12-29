@@ -1,0 +1,9 @@
+unit: doctors
+bindings:
+  - type: route-declaration
+    name: "Doctor CRUD, schedules, and slots"
+    source_loc: "backend/src/routes/doctors.routes.js:13"
+    target: "doctorController"
+    must_appear_in_target: true
+    notes: "Read routes require staff auth; schedule writes require ADMIN."
+runtime_config: []

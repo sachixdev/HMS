@@ -1,0 +1,18 @@
+unit: doctors-page
+side_effects:
+  - source_loc: "frontend/js/doctors.js:220"
+    effect: "Creates doctor profiles and submits availability/schedule changes."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/doctors.js:153"
+    condition: "Availability toggle succeeds or is rejected."
+    behavior: "Updates visible availability only from the confirmed server response."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/doctors.js:158"
+    trigger: "Doctor list/profile/schedule operation fails."
+    outcome: "Displays API error; does not report an unpersisted change as successful."
+    contract: "Authenticated doctor REST API."
+    must_preserve: true
+concurrency:
+  model: async

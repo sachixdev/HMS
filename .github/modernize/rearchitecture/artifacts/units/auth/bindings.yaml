@@ -1,0 +1,15 @@
+unit: auth
+bindings:
+  - type: route-declaration
+    name: "POST /api/auth/login, POST /logout, GET /me"
+    source_loc: "backend/src/routes/auth.routes.js:11"
+    target: "authController"
+    must_appear_in_target: true
+    notes: "Login is rate-limited and validated; logout accepts optional auth; profile requires auth."
+runtime_config:
+  - key: AUTH_TOKEN_TTL_MS
+    source_loc: "backend/src/config/env.js:21"
+    source: env
+    default_value: "28800000"
+    must_appear_in_target: true
+    notes: "Sliding token inactivity lifetime; positive safe integer required."

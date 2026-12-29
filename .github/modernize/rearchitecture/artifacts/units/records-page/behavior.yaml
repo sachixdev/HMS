@@ -1,0 +1,18 @@
+unit: records-page
+side_effects:
+  - source_loc: "frontend/js/records.js:250"
+    effect: "Creates or updates a clinical record for the selected visit."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/records.js:34"
+    condition: "Page initializes for a user without DOCTOR/NURSE role."
+    behavior: "Shared shell enforces the allowed clinical roles and the API independently checks authorization."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/records.js:259"
+    trigger: "Record save, update, or detail query fails."
+    outcome: "Shows the API error and does not present a failed write as complete."
+    contract: "Authenticated clinical record REST API."
+    must_preserve: true
+concurrency:
+  model: async

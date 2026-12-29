@@ -1,0 +1,30 @@
+unit: queue
+side_effects:
+  - source_loc: "backend/src/services/queue.service.js:1"
+    effect: "Persists check-in and queue state transitions, priority history, audit records, and emits real-time queue events."
+    must_preserve: true
+  - source_loc: "backend/src/services/queue.service.js:1"
+    effect: "Mirrors WAITING entries into the persistent C++ heap and reconciles heap state from MySQL after restart."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/queue.routes.js:24"
+    condition: "Call-next selects the highest clinician-assigned priority, then FIFO arrival sequence."
+    behavior: "Uses the engine ordering and persists the corresponding queue transition."
+    must_preserve: true
+  - source_loc: "backend/src/routes/queue.routes.js:38"
+    condition: "Entry is transferred to another department."
+    behavior: "Creates a linked destination entry and preserves transfer/history semantics."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/services/queue.service.js:1"
+    trigger: "Engine is unavailable or not reconciled."
+    outcome: "Scheduling mutation returns a retryable 503 ENGINE_UNAVAILABLE."
+    contract: "Standard JSON error envelope; database remains authoritative."
+    must_preserve: true
+concurrency:
+  model: async
+  tx_boundary:
+    source_loc: "backend/src/services/queue.service.js:1"
+    scope: "Locks the department and related visit/queue rows while allocating token/arrival sequence and committing queue transitions."
+    isolation: "MySQL transaction default with row locks"
+    must_preserve: true

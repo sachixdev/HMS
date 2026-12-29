@@ -1,0 +1,17 @@
+{
+  "outputDirectory": "frontend",
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://YOUR-RENDER-SERVICE.onrender.com/api/:path*"
+    },
+    {
+      "source": "/vendor/:path*",
+      "destination": "https://YOUR-RENDER-SERVICE.onrender.com/vendor/:path*"
+    },
+    {
+      "source": "/socket.io/:path*",
+      "destination": "https://YOUR-RENDER-SERVICE.onrender.com/socket.io/:path*"
+    }
+  ]
+}

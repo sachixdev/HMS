@@ -1,0 +1,9 @@
+unit: users-audit
+bindings:
+  - type: route-declaration
+    name: "ADMIN-only /api/users and /api/audit-logs"
+    source_loc: "backend/src/routes/users.routes.js:11"
+    target: "userController"
+    must_appear_in_target: true
+    notes: "The role guard is applied at router scope."
+runtime_config: []

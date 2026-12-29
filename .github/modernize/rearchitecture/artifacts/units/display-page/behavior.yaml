@@ -1,0 +1,18 @@
+unit: display-page
+side_effects:
+  - source_loc: "frontend/js/display.js:136"
+    effect: "Loads sanitized public display data and connects to the Socket.IO public display room."
+    must_preserve: true
+branches:
+  - source_loc: "frontend/js/display.js:1"
+    condition: "Public queue event arrives or connection is unavailable."
+    behavior: "Refreshes the board from live data and retains safe public-display behavior."
+    must_preserve: true
+error_paths:
+  - source_loc: "frontend/js/display.js:136"
+    trigger: "Initial public display request fails."
+    outcome: "Shows an unavailable/empty display state rather than staff-only information."
+    contract: "Anonymous sanitized API and public:display Socket.IO room."
+    must_preserve: true
+concurrency:
+  model: async

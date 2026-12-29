@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+backend/node_modules/
+
+# Environment files (never commit real credentials)
+.env
+.env.*
+!.env.example
+
+# Build output
+cpp-engine/build/
+backend/coverage/
+*.obj
+*.o
+*.exe
+*.out
+
+# Logs and runtime files
+logs/
+*.log
+npm-debug.log*
+.pids
+*.pid
+
+# Local MySQL test instance data
+.local-mysql/
+
+# Tooling metadata
+.freebuff/
+
+# Docker local data (named volumes are used instead, this is a safety net)
+docker-data/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db

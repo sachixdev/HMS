@@ -1,0 +1,18 @@
+unit: records
+side_effects:
+  - source_loc: "backend/src/services/record.service.js:1"
+    effect: "Creates and updates visit-linked clinical notes/vitals and records audit events."
+    must_preserve: true
+branches:
+  - source_loc: "backend/src/routes/records.routes.js:13"
+    condition: "Caller has clinical access to record operations."
+    behavior: "Only authorised clinical staff are allowed to read or write medical records."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/src/routes/records.routes.js:14"
+    trigger: "Validation fails, visit/record is absent, or caller lacks clinical authorization."
+    outcome: "Returns validation, not-found, or authorization error."
+    contract: "Standard JSON error envelope with 400/401/403/404 status."
+    must_preserve: true
+concurrency:
+  model: async

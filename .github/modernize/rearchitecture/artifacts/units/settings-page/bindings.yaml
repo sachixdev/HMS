@@ -1,0 +1,9 @@
+unit: settings-page
+bindings:
+  - type: route-declaration
+    name: "Static /settings.html page and settings.js module"
+    source_loc: "frontend/settings.html:293"
+    target: "settings and audit page"
+    must_appear_in_target: true
+    notes: "Shell restricts navigation to ADMIN and API routes enforce the role."
+runtime_config: []

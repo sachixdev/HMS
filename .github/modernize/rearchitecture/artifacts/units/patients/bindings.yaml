@@ -1,0 +1,9 @@
+unit: patients
+bindings:
+  - type: route-declaration
+    name: "Patient CRUD and history routes"
+    source_loc: "backend/src/routes/patients.routes.js:13"
+    target: "patientController"
+    must_appear_in_target: true
+    notes: "All staff may read; ADMIN/RECEPTIONIST create and update."
+runtime_config: []

@@ -1,0 +1,9 @@
+unit: health
+bindings:
+  - type: route-declaration
+    name: "GET /api/health, /db, /engine"
+    source_loc: "backend/src/routes/health.routes.js:7"
+    target: "healthController"
+    must_appear_in_target: true
+    notes: "Public liveness and dependency readiness probes."
+runtime_config: []
