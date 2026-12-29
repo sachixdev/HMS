@@ -71,8 +71,8 @@ function renderStats(data, role) {
 }
 
 function chartTheme() {
-  Chart.defaults.color = cssVar('--mq-muted') || '#5b6b7d';
-  Chart.defaults.borderColor = cssVar('--mq-border') || '#dfe5ec';
+  Chart.defaults.color = cssVar('--mq-muted') || '#4b6359';
+  Chart.defaults.borderColor = cssVar('--mq-border') || '#d8eadf';
 }
 
 function destroyCharts() {
@@ -96,10 +96,10 @@ function renderCharts(data) {
       data: {
         labels: depts.map((d) => d.code),
         datasets: [
-          { label: 'Waiting', data: depts.map((d) => d.waiting), backgroundColor: '#0f766e' },
-          { label: 'Called', data: depts.map((d) => d.called), backgroundColor: '#fd7e14' },
-          { label: 'In consultation', data: depts.map((d) => d.inConsultation), backgroundColor: '#0f2744' },
-          { label: 'Completed today', data: depts.map((d) => d.completedToday), backgroundColor: '#14b8a6' },
+          { label: 'Waiting', data: depts.map((d) => d.waiting), backgroundColor: '#0f7a4d' },
+          { label: 'Called', data: depts.map((d) => d.called), backgroundColor: '#ea580c' },
+          { label: 'In consultation', data: depts.map((d) => d.inConsultation), backgroundColor: '#0c3323' },
+          { label: 'Completed today', data: depts.map((d) => d.completedToday), backgroundColor: '#34c785' },
         ],
       },
       options: {
@@ -140,11 +140,11 @@ function renderCharts(data) {
       data: {
         labels: series.map((s) => s.date.slice(5)),
         datasets: [
-          { label: 'Booked', data: series.map((s) => s.booked), borderColor: '#0f2744', backgroundColor: 'rgba(15,39,68,0.08)', tension: 0.3, fill: true },
-          { label: 'Checked in', data: series.map((s) => s.checkedIn), borderColor: '#0f766e', tension: 0.3 },
-          { label: 'Completed', data: series.map((s) => s.completed), borderColor: '#14b8a6', tension: 0.3 },
-          { label: 'Cancelled', data: series.map((s) => s.cancelled), borderColor: '#dc3545', tension: 0.3 },
-          { label: 'No-show', data: series.map((s) => s.noShow), borderColor: '#9aa5b1', tension: 0.3 },
+          { label: 'Booked', data: series.map((s) => s.booked), borderColor: '#0c3323', backgroundColor: 'rgba(15,122,77,0.1)', tension: 0.3, fill: true },
+          { label: 'Checked in', data: series.map((s) => s.checkedIn), borderColor: '#0f7a4d', tension: 0.3 },
+          { label: 'Completed', data: series.map((s) => s.completed), borderColor: '#16a366', tension: 0.3 },
+          { label: 'Cancelled', data: series.map((s) => s.cancelled), borderColor: '#dc2626', tension: 0.3 },
+          { label: 'No-show', data: series.map((s) => s.noShow), borderColor: '#84a994', tension: 0.3 },
         ],
       },
       options: {

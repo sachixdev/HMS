@@ -70,7 +70,7 @@ function render() {
   const grid = document.getElementById('display-grid');
   const list = [...departments.values()].sort((a, b) => String(a.name).localeCompare(String(b.name)));
   if (list.length === 0) {
-    grid.innerHTML = '<div class="col-12"><div class="mq-empty text-white-50">No active departments are available for display.</div></div>';
+    grid.innerHTML = '<div class="col-12"><div class="mq-empty">No active departments are available for display.</div></div>';
     return;
   }
   grid.innerHTML = list
@@ -79,41 +79,41 @@ function render() {
       const waiting = d.waiting || [];
       const servingHtml =
         serving.length === 0
-          ? '<div class="small text-white-50">No token is being served right now.</div>'
+          ? '<div class="small text-body-secondary">No token is being served right now.</div>'
           : serving
               .map(
                 (s) => `<div class="d-flex align-items-center justify-content-between gap-2 mb-2">
                   <span class="mq-display-token">${esc(s.tokenLabel)}</span>
                   <div class="text-end">
-                    <div class="small">${s.room ? `Room ${esc(s.room)}` : 'Room not set'}</div>
-                    <div class="small text-white-50">${esc(s.status === 'IN_CONSULTATION' ? 'In consultation' : 'Called')}</div>
+                    <div class="small fw-semibold">${s.room ? `Room ${esc(s.room)}` : 'Room not set'}</div>
+                    <div class="small text-body-secondary">${esc(s.status === 'IN_CONSULTATION' ? 'In consultation' : 'Called')}</div>
                   </div>
                 </div>`
               )
               .join('');
       const waitingHtml =
         waiting.length === 0
-          ? '<div class="small text-white-50">No patients waiting.</div>'
+          ? '<div class="small text-body-secondary">No patients waiting.</div>'
           : waiting
               .slice(0, 12)
               .map(
                 (w, i) => `<div class="d-flex align-items-center gap-2 mb-1">
-                  <span class="small text-white-50">${i + 1}.</span>
+                  <span class="small text-body-secondary">${i + 1}.</span>
                   <span class="mq-display-waiting-token">${esc(w.tokenLabel)}</span>
                   ${prioBadge(w.priorityLevel, w.priorityName)}
                 </div>`
               )
-              .join('') + (waiting.length > 12 ? `<div class="small text-white-50 mt-2">+ ${waiting.length - 12} more waiting</div>` : '');
+              .join('') + (waiting.length > 12 ? `<div class="small text-body-secondary mt-2">+ ${waiting.length - 12} more waiting</div>` : '');
       return `<div class="col-12 col-lg-6 col-xxl-4">
         <section class="mq-display-card p-3" aria-label="${esc(d.name)} token queue">
           <div class="d-flex align-items-center justify-content-between gap-2 mb-3">
-            <h2 class="h4 mb-0">${esc(d.name)}</h2>
-            <span class="badge text-bg-light">${esc(d.code)}</span>
+            <h2 class="h4 mb-0 fw-bold">${esc(d.name)}</h2>
+            <span class="mq-role-pill mq-role-nurse">${esc(d.code)}</span>
           </div>
-          <h3 class="h6 text-uppercase text-white-50 small mb-2">Now serving</h3>
+          <h3 class="h6 text-uppercase text-body-secondary small mb-2">Now serving</h3>
           ${servingHtml}
-          <hr class="border-light border-opacity-10 my-3">
-          <h3 class="h6 text-uppercase text-white-50 small mb-2">Waiting <span class="badge text-bg-secondary ms-1">${waiting.length}</span></h3>
+          <hr class="my-3">
+          <h3 class="h6 text-uppercase text-body-secondary small mb-2">Waiting <span class="mq-role-pill mq-role-reception ms-1">${waiting.length}</span></h3>
           ${waitingHtml}
         </section>
       </div>`;

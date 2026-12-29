@@ -242,7 +242,7 @@ export function cssVar(name) {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 }
 
-export const PRIORITY_COLORS = { 5: '#dc3545', 4: '#fd7e14', 3: '#0dcaf0', 2: '#198754', 1: '#6c757d' };
+export const PRIORITY_COLORS = { 5: '#dc2626', 4: '#ea580c', 3: '#d97706', 2: '#0f7a4d', 1: '#64748b' };
 
 let socket = null;
 const socketHandlers = new Map();
@@ -528,8 +528,13 @@ export async function initShell({ active = '', title = '', crumbs = [], roles = 
 }
 
 export function roleBadge(role) {
-  const colors = { ADMIN: 'text-bg-dark', RECEPTIONIST: 'text-bg-info', DOCTOR: 'text-bg-primary', NURSE: 'text-bg-success' };
-  return `<span class="badge ${colors[role] || 'text-bg-secondary'}">${escapeHtml(ROLE_LABELS[role] || role)}</span>`;
+  const colors = {
+    ADMIN: 'mq-role-pill mq-role-admin',
+    RECEPTIONIST: 'mq-role-pill mq-role-reception',
+    DOCTOR: 'mq-role-pill mq-role-doctor',
+    NURSE: 'mq-role-pill mq-role-nurse',
+  };
+  return `<span class="${colors[role] || 'mq-role-pill mq-role-reception'}">${escapeHtml(ROLE_LABELS[role] || role)}</span>`;
 }
 
 export function isClinical(user) {

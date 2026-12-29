@@ -1,5 +1,4 @@
-// Applies the saved colour theme before first paint (no inline script: CSP-safe).
+// Applies the crisp MediQueue white-and-green light theme before first paint (CSP-safe).
 (function () {
-  var dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  document.documentElement.setAttribute('data-bs-theme', dark ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-bs-theme', 'light');
 })();
