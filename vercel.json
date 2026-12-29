@@ -3,15 +3,15 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://YOUR-RENDER-SERVICE.onrender.com/api/:path*"
+      "destination": "https://hms-1-iqrr.onrender.com/api/:path*"
     },
     {
       "source": "/vendor/:path*",
-      "destination": "https://YOUR-RENDER-SERVICE.onrender.com/vendor/:path*"
+      "destination": "https://hms-1-iqrr.onrender.com/vendor/:path*"
     },
     {
       "source": "/socket.io/:path*",
-      "destination": "https://YOUR-RENDER-SERVICE.onrender.com/socket.io/:path*"
+      "destination": "https://hms-1-iqrr.onrender.com/socket.io/:path*"
     }
   ]
 }
