@@ -24,14 +24,11 @@ const PAGE_TITLES = {
 const page = document.body.dataset.page || 'dashboard';
 const [title, crumbs] = PAGE_TITLES[page] || ['Patient Portal', []];
 
-const ctx = await mountPortal({ role: 'PATIENT', activePage: page, title, crumbs });
-if (ctx) {
-  const { user, main, refreshNotifs } = ctx;
-  const run = PAGES[page];
-  if (run) {
-    setLoading(main);
-    try { await run(main, user, refreshNotifs); } catch (err) { showError(main, err); }
-  }
+function nextWeekdayYmd() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 const PAGES = {
@@ -111,7 +108,7 @@ const PAGES = {
           </div>
           <div class="col-md-4">
             <label class="form-label" for="book-date">Date <span class="text-danger">*</span></label>
-            <input type="date" id="book-date" class="form-control" min="${todayYmd()}" value="${todayYmd(1)}" required>
+            <input type="date" id="book-date" class="form-control" min="${todayYmd()}" value="${nextWeekdayYmd()}" required>
           </div>
           <div class="col-md-8">
             <label class="form-label">Available Time Slots <span class="text-danger">*</span></label>
@@ -231,9 +228,11 @@ const PAGES = {
       $$('[data-page]', main).forEach((b) => b.addEventListener('click', () => { page = Number(b.dataset.page); render(); }));
       $$('[data-cancel]', main).forEach((b) => b.addEventListener('click', async () => {
         if (!(await confirmDialog({ title: 'Cancel appointment', message: 'Cancel this appointment?', confirmLabel: 'Cancel Appointment', danger: true }))) return;
-        await api.post(`/api/patient/appointments/${b.dataset.cancel}/cancel`, { reason: 'Cancelled by patient via portal' });
-        toast('Appointment cancelled.');
-        render();
+        try {
+          await api.post(`/api/patient/appointments/${b.dataset.cancel}/cancel`, { reason: 'Cancelled by patient via portal' });
+          toast('Appointment cancelled.');
+          render();
+        } catch (err) { toast(err.message, 'danger'); }
       }));
     };
     await render();
@@ -389,8 +388,12 @@ const PAGES = {
           ${!n.isRead ? `<button class="btn btn-sm btn-outline-secondary" data-read="${n.id}">Mark read</button>` : '<span class="small text-body-secondary">Read</span>'}
         </div>`).join('') || '<div class="mq-empty">No notifications yet.</div>'}</div>
       </div>`;
-      $('#n-read-all').addEventListener('click', async () => { await api.post('/api/notifications/read-all'); toast('All marked as read.'); refreshNotifs(); load(); });
-      $$('[data-read]', main).forEach((b) => b.addEventListener('click', async () => { await api.patch(`/api/notifications/${b.dataset.read}/read`); refreshNotifs(); load(); }));
+      $('#n-read-all').addEventListener('click', async () => {
+        try { await api.post('/api/notifications/read-all'); toast('All marked as read.'); refreshNotifs(); load(); } catch (err) { toast(err.message, 'danger'); }
+      });
+      $$('[data-read]', main).forEach((b) => b.addEventListener('click', async () => {
+        try { await api.patch(`/api/notifications/${b.dataset.read}/read`); refreshNotifs(); load(); } catch (err) { toast(err.message, 'danger'); }
+      }));
     };
     await load();
   },
@@ -414,14 +417,16 @@ const PAGES = {
       </div></div>`;
     $('#prof-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      await api.patch('/api/patient/profile', {
-        fullName: $('#pf-name').value.trim(),
-        phone: $('#pf-phone').value.trim(),
-        address: $('#pf-addr').value.trim() || null,
-        emergencyContactName: $('#pf-em-n').value.trim() || null,
-        emergencyContactPhone: $('#pf-em-p').value.trim() || null,
-      });
-      toast('Profile updated successfully.');
+      try {
+        await api.patch('/api/patient/profile', {
+          fullName: $('#pf-name').value.trim(),
+          phone: $('#pf-phone').value.trim(),
+          address: $('#pf-addr').value.trim() || null,
+          emergencyContactName: $('#pf-em-n').value.trim() || null,
+          emergencyContactPhone: $('#pf-em-p').value.trim() || null,
+        });
+        toast('Profile updated successfully.');
+      } catch (err) { toast(err.message, 'danger'); }
     });
   },
 
@@ -458,9 +463,21 @@ const PAGES = {
     });
     $('#pref-form').addEventListener('submit', async (e) => {
       e.preventDefault();
-      await api.patch('/api/auth/preferences', { appointmentUpdates: $('#pr-appt').checked, tokenAlerts: $('#pr-tok').checked, announcements: $('#pr-ann').checked });
-      toast('Preferences saved to database.');
+      try {
+        await api.patch('/api/auth/preferences', { appointmentUpdates: $('#pr-appt').checked, tokenAlerts: $('#pr-tok').checked, announcements: $('#pr-ann').checked });
+        toast('Preferences saved to database.');
+      } catch (err) { toast(err.message, 'danger'); }
     });
     $('#st-logout').addEventListener('click', async () => { await api.logout(); window.location.replace('/login.html'); });
   },
 };
+
+const ctx = await mountPortal({ role: 'PATIENT', activePage: page, title, crumbs });
+if (ctx) {
+  const { user, main, refreshNotifs } = ctx;
+  const run = PAGES[page];
+  if (run) {
+    setLoading(main);
+    try { await run(main, user, refreshNotifs); } catch (err) { showError(main, err); }
+  }
+}
