@@ -26,9 +26,9 @@ export async function listWithCounts({ includeInactive = true } = {}) {
             (SELECT COUNT(*) FROM queue_entries q WHERE q.department_id = d.id AND q.status = 'CALLED') AS called_count,
             (SELECT COUNT(*) FROM queue_entries q WHERE q.department_id = d.id AND q.status = 'IN_CONSULTATION') AS in_consultation_count,
             (SELECT COUNT(*) FROM queue_entries q WHERE q.department_id = d.id AND q.token_date = CURDATE()) AS today_count,
-            (SELECT COUNT(*) FROM doctors doc WHERE doc.department_id = d.id) AS doctor_count,
-            (SELECT COUNT(*) FROM doctors doc JOIN users u ON u.id = doc.user_id
-              WHERE doc.department_id = d.id AND doc.is_available = 1 AND u.is_active = 1) AS available_doctor_count,
+            (SELECT COUNT(*) FROM doctors doc WHERE doc.department_id = d.id AND doc.is_active = 1) AS doctor_count,
+            (SELECT COUNT(*) FROM doctors doc
+              WHERE doc.department_id = d.id AND doc.is_available = 1 AND doc.is_active = 1) AS available_doctor_count,
             (SELECT q.token_id FROM queue_entries q WHERE q.department_id = d.id AND q.status = 'IN_CONSULTATION'
               ORDER BY q.called_time DESC, q.id DESC LIMIT 1) AS in_consultation_token
        FROM departments d ${where}

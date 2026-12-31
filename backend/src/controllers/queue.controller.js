@@ -109,3 +109,21 @@ export async function entryByToken(req, res, next) {
     next(err);
   }
 }
+
+export async function consultations(req, res, next) {
+  try {
+    const { items, meta } = await queueService.listConsultations(req.query);
+    sendSuccess(res, { data: { consultations: items }, meta });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function emergency(req, res, next) {
+  try {
+    const entries = await queueService.listEmergencyActive();
+    sendSuccess(res, { data: { entries } });
+  } catch (err) {
+    next(err);
+  }
+}

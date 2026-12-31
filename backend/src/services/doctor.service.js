@@ -1,14 +1,11 @@
-// Service: doctors, availability, weekly schedules and bookable slots.
-import bcrypt from 'bcryptjs';
+// Service: doctors (independent DB entities — NO login accounts), schedules & slots.
 import { withTransaction } from '../config/database.js';
-import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { getPagination } from '../utils/pagination.js';
 import { paginationMeta } from '../utils/response.js';
 import { mapDoctor, mapSchedule } from '../utils/mappers.js';
 import * as doctorRepo from '../repositories/doctor.repo.js';
 import * as departmentRepo from '../repositories/department.repo.js';
-import * as userRepo from '../repositories/user.repo.js';
 import * as auditService from './audit.service.js';
 
 const hhmm = (t) => (typeof t === 'string' ? t.slice(0, 5) : t);
@@ -23,7 +20,7 @@ export function isoDayOfWeek(dateStr) {
   return day === 0 ? 7 : day;
 }
 
-export async function listDoctors(query) {
+export async function listDoctors(query, { activeOnly = false } = {}) {
   const { page, limit } = getPagination(query);
   let available;
   if (query.available === 'true' || query.available === '1') available = true;
@@ -31,11 +28,35 @@ export async function listDoctors(query) {
   const { rows, total } = await doctorRepo.list({
     departmentId: query.departmentId ? Number(query.departmentId) : undefined,
     available,
+    activeOnly,
     search: query.search?.trim() || undefined,
     page,
     limit,
   });
   return { items: rows.map(mapDoctor), meta: paginationMeta({ page, limit, total }) };
+}
+
+export async function listPublicDoctors(query = {}) {
+  const rows = await doctorRepo.listPublicAvailable({
+    departmentId: query.departmentId ? Number(query.departmentId) : null,
+    search: query.search?.trim() || null,
+  });
+  const items = [];
+  for (const row of rows) {
+    const schedules = await doctorRepo.schedules(row.id);
+    items.push({
+      id: Number(row.id),
+      fullName: row.full_name,
+      departmentId: Number(row.department_id),
+      departmentCode: row.department_code,
+      departmentName: row.department_name,
+      specialization: row.specialization,
+      roomNumber: row.room_number ?? null,
+      isAvailable: Boolean(row.is_available),
+      schedules: schedules.filter((s) => s.is_active).map(mapSchedule),
+    });
+  }
+  return items;
 }
 
 export async function getDoctor(id) {
@@ -46,41 +67,36 @@ export async function getDoctor(id) {
 }
 
 export async function registerDoctor(input, actor, meta = {}) {
-  const email = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim().replace(/\s+/g, ' ');
-  const passwordHash = await bcrypt.hash(input.password, env.bcryptRounds);
+  const email = input.email ? input.email.trim().toLowerCase() : null;
+  const phone = input.phone ? input.phone.trim() : null;
 
   const doctorId = await withTransaction(async (conn) => {
     const department = await departmentRepo.findByIdForUpdate(conn, input.departmentId);
     if (!department) throw new ApiError(404, 'NOT_FOUND', 'Department was not found.');
     if (!department.is_active) throw new ApiError(409, 'DEPARTMENT_INACTIVE', 'Doctors can only be assigned to an active department.');
-    if (await userRepo.emailExists(email)) throw new ApiError(409, 'DUPLICATE_RECORD', 'A user with this e-mail already exists.');
-    if (await doctorRepo.licenseExists(input.licenseNumber.trim())) throw new ApiError(409, 'DUPLICATE_RECORD', 'A doctor with this license number already exists.');
+    if (await doctorRepo.licenseExists(input.licenseNumber.trim())) {
+      throw new ApiError(409, 'DUPLICATE_RECORD', 'A doctor with this license number already exists.');
+    }
 
-    const role = await userRepo.findRoleByName('DOCTOR');
-    if (!role) throw new Error('DOCTOR role is missing from the roles table.');
-    const userId = await userRepo.create(conn, {
-      roleId: role.id,
+    const newDoctorId = await doctorRepo.create(conn, {
       fullName,
       email,
-      passwordHash,
-      phone: input.phone ? input.phone.trim() : null,
-    });
-    const newDoctorId = await doctorRepo.create(conn, {
-      userId,
+      phone,
       departmentId: input.departmentId,
       specialization: input.specialization.trim(),
       licenseNumber: input.licenseNumber.trim(),
       roomNumber: input.roomNumber ? input.roomNumber.trim() : null,
       isAvailable: input.isAvailable !== false,
+      isActive: true,
     });
     await auditService.record(conn, {
       userId: actor.id,
       action: 'DOCTOR_CREATED',
       entityType: 'DOCTOR',
       entityId: String(newDoctorId),
-      description: `Registered doctor ${fullName} in ${department.code}`,
-      metadata: { doctorId: newDoctorId, userId, departmentId: input.departmentId },
+      description: `Added doctor entity ${fullName} in ${department.code}`,
+      metadata: { doctorId: newDoctorId, departmentId: input.departmentId },
       ipAddress: meta.ip,
     });
     return newDoctorId;
@@ -90,21 +106,19 @@ export async function registerDoctor(input, actor, meta = {}) {
 }
 
 export async function updateDoctor(id, input, actor, meta = {}) {
-  const isAdmin = actor.role === 'ADMIN';
-  if (!isAdmin) {
-    // Doctors may only toggle their own availability.
-    if (actor.role !== 'DOCTOR' || actor.doctorId !== id) throw ApiError.forbidden();
-    const extraKeys = Object.keys(input).filter((k) => k !== 'isAvailable');
-    if (extraKeys.length > 0) throw ApiError.forbidden('Doctors may only change their own availability.');
-    if (input.isAvailable === undefined) throw ApiError.badRequest('No updatable fields were supplied.');
-  }
-
   const fields = {};
+  if (input.fullName !== undefined) fields.fullName = input.fullName.trim().replace(/\s+/g, ' ');
+  if (input.email !== undefined) fields.email = input.email ? input.email.trim().toLowerCase() : null;
+  if (input.phone !== undefined) fields.phone = input.phone ? input.phone.trim() : null;
   if (input.departmentId !== undefined) fields.departmentId = input.departmentId;
   if (input.specialization !== undefined) fields.specialization = input.specialization.trim();
   if (input.licenseNumber !== undefined) fields.licenseNumber = input.licenseNumber.trim();
   if (input.roomNumber !== undefined) fields.roomNumber = input.roomNumber ? input.roomNumber.trim() : null;
   if (input.isAvailable !== undefined) fields.isAvailable = input.isAvailable ? 1 : 0;
+  if (input.isActive !== undefined) {
+    fields.isActive = input.isActive ? 1 : 0;
+    if (!input.isActive) fields.isAvailable = 0;
+  }
   if (Object.keys(fields).length === 0) throw ApiError.badRequest('No updatable fields were supplied.');
 
   await withTransaction(async (conn) => {
@@ -123,11 +137,11 @@ export async function updateDoctor(id, input, actor, meta = {}) {
     await doctorRepo.update(conn, id, fields);
     await auditService.record(conn, {
       userId: actor.id,
-      action: 'DOCTOR_UPDATED',
+      action: fields.isActive === 0 ? 'DOCTOR_DEACTIVATED' : 'DOCTOR_UPDATED',
       entityType: 'DOCTOR',
       entityId: String(id),
       description: `Updated doctor profile ${id}`,
-      metadata: { fields: Object.keys(fields), isAvailable: fields.isAvailable },
+      metadata: { fields: Object.keys(fields), isAvailable: fields.isAvailable, isActive: fields.isActive },
       ipAddress: meta.ip,
     });
   });
@@ -157,7 +171,6 @@ export async function replaceSchedules(doctorId, windows, actor, meta = {}) {
     return { dayOfWeek, startTime: `${start}:00`, endTime: `${end}:00`, slotMinutes, isActive: w.isActive !== false };
   });
 
-  // Reject overlapping windows on the same day (they would duplicate slots).
   const byDay = new Map();
   for (const w of normalized) {
     if (!w.isActive) continue;
@@ -191,10 +204,9 @@ export async function replaceSchedules(doctorId, windows, actor, meta = {}) {
   return getSchedules(doctorId);
 }
 
-/** Bookable slots for one date = schedule windows minus past times and active appointments. */
 export async function getSlots(doctorId, date) {
   const doctor = await doctorRepo.findById(doctorId);
-  if (!doctor) throw new ApiError(404, 'NOT_FOUND', 'Doctor was not found.');
+  if (!doctor || !doctor.is_active) throw new ApiError(404, 'NOT_FOUND', 'Doctor was not found.');
   const nowInfo = await doctorRepo.nowInfo();
   const today = nowInfo.today;
   if (date < today) return { doctorId, date, slots: [] };

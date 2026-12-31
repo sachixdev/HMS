@@ -27,7 +27,7 @@ const ENTRY_SELECT = `
          p.patient_code, p.full_name AS patient_name,
          d.code AS department_code, d.name AS department_name, d.is_active AS department_active,
          pl.name AS priority_name, pl.color AS priority_color,
-         du.full_name AS assigned_doctor_name, doc.room_number AS assigned_doctor_room,
+         doc.full_name AS assigned_doctor_name, doc.room_number AS assigned_doctor_room,
          q2.token_id AS transferred_to_token_id
     FROM queue_entries q
     JOIN visits v ON v.id = q.visit_id
@@ -35,7 +35,6 @@ const ENTRY_SELECT = `
     JOIN departments d ON d.id = q.department_id
     JOIN priority_levels pl ON pl.level = q.priority_level
     LEFT JOIN doctors doc ON doc.id = q.assigned_doctor_id
-    LEFT JOIN users du ON du.id = doc.user_id
     LEFT JOIN queue_entries q2 ON q2.id = q.transferred_to_entry_id`;
 
 // ------------------------------------------------------------------- writes
@@ -87,9 +86,18 @@ export async function updateEntry(conn, id, fields) {
 export async function insertHistory(conn, h) {
   const [result] = await conn.execute(
     `INSERT INTO priority_change_history
-       (queue_entry_id, previous_priority, new_priority, change_type, reason, changed_by)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-    [h.queueEntryId, h.previousPriority ?? null, h.newPriority, h.changeType, h.reason, h.changedBy]
+       (queue_entry_id, previous_priority, new_priority, change_type, reason, clinical_authorizer, is_demo_scenario, changed_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      h.queueEntryId,
+      h.previousPriority ?? null,
+      h.newPriority,
+      h.changeType,
+      h.reason,
+      h.clinicalAuthorizer ?? null,
+      h.isDemoScenario ? 1 : 0,
+      h.changedBy,
+    ]
   );
   return result.insertId;
 }
@@ -206,6 +214,7 @@ export async function priorityHistory(entryId) {
   return query(
     `SELECT h.id, h.queue_entry_id, h.previous_priority, pp.name AS previous_priority_name,
             h.new_priority, np.name AS new_priority_name, h.change_type, h.reason,
+            h.clinical_authorizer, h.is_demo_scenario,
             h.changed_by, u.full_name AS changed_by_name, h.changed_at
        FROM priority_change_history h
        LEFT JOIN priority_levels pp ON pp.level = h.previous_priority
@@ -214,6 +223,48 @@ export async function priorityHistory(entryId) {
       WHERE h.queue_entry_id = ?
       ORDER BY h.changed_at DESC, h.id DESC`,
     [entryId]
+  );
+}
+
+export async function findActiveByPatient(patientId) {
+  return query(
+    `${ENTRY_SELECT}
+      WHERE v.patient_id = ? AND q.status IN ('WAITING','CALLED','IN_CONSULTATION')
+      ORDER BY q.check_in_time DESC, q.id DESC`,
+    [patientId]
+  );
+}
+
+export async function listConsultations({ status, departmentId, date, page = 1, limit = 25 }) {
+  const where = ["q.status IN ('CALLED','IN_CONSULTATION','COMPLETED')"];
+  const params = [];
+  if (status) {
+    where.push('q.status = ?');
+    params.push(status);
+  }
+  if (departmentId) {
+    where.push('q.department_id = ?');
+    params.push(departmentId);
+  }
+  if (date) {
+    where.push('q.token_date = ?');
+    params.push(date);
+  }
+  const whereSql = `WHERE ${where.join(' AND ')}`;
+  const countRows = await query(`SELECT COUNT(*) AS total FROM queue_entries q ${whereSql}`, params);
+  const offset = (page - 1) * limit;
+  const rows = await query(
+    `${ENTRY_SELECT} ${whereSql} ORDER BY COALESCE(q.completion_time, q.consultation_start_time, q.called_time) DESC, q.id DESC LIMIT ${Number(limit)} OFFSET ${Number(offset)}`,
+    params
+  );
+  return { rows, total: Number(countRows[0].total) };
+}
+
+export async function listEmergencyActive() {
+  return query(
+    `${ENTRY_SELECT}
+      WHERE q.priority_level >= 4 AND q.status IN ('WAITING','CALLED','IN_CONSULTATION')
+      ORDER BY q.priority_level DESC, q.arrival_sequence ASC`
   );
 }
 

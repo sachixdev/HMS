@@ -10,9 +10,9 @@ const NAME_RE = /^[A-Za-z][A-Za-z .'\-]{1,119}$/;
 const GENDERS = ['MALE', 'FEMALE', 'OTHER'];
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'UNKNOWN'];
 const RECORD_TYPES = ['CONSULTATION_NOTE', 'DIAGNOSIS', 'PRESCRIPTION', 'LAB_RESULT', 'VITALS'];
-const APPOINTMENT_STATUSES = ['BOOKED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
-const STAFF_ROLES = ['ADMIN', 'RECEPTIONIST', 'DOCTOR', 'NURSE'];
-const ALL_ROLES = [...STAFF_ROLES, 'PATIENT'];
+const APPOINTMENT_STATUSES = ['PENDING', 'BOOKED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED', 'NO_SHOW'];
+const STAFF_ROLES = ['ADMIN'];
+const ALL_ROLES = ['ADMIN', 'PATIENT'];
 
 const validDate = (value) => {
   if (typeof value !== 'string' || !DATE_RE.test(value)) return false;
@@ -83,10 +83,15 @@ export const authRules = {
     body('password').isString().withMessage('password is required.').bail().isLength({ min: 8, max: 200 }).withMessage('password must be at least 8 characters.'),
   ],
   register: [
-    body('role').isIn(ALL_ROLES).withMessage(`role must be one of ${ALL_ROLES.join(', ')}.`),
     nameRule('fullName', 100),
     emailRule('email', false),
-    body('phone').optional({ values: 'falsy' }).isString().bail().trim().matches(PHONE_RE).withMessage('phone must be 7 to 20 digits; +, spaces and hyphens are allowed.'),
+    body('dateOfBirth').isString().withMessage('dateOfBirth is required.').bail().matches(DATE_RE).withMessage('dateOfBirth must use YYYY-MM-DD.').bail().custom(dateCustom('dateOfBirth is not a valid date.')).bail().custom(dobCustom),
+    body('gender').isIn(GENDERS).withMessage(`gender must be one of ${GENDERS.join(', ')}.`),
+    body('phone').isString().withMessage('phone is required.').bail().trim().matches(PHONE_RE).withMessage('phone must be 7 to 20 digits; +, spaces and hyphens are allowed.'),
+    body('address').optional({ values: 'falsy' }).isString().bail().trim().isLength({ max: 255 }).withMessage('address must be at most 255 characters.'),
+    body('bloodGroup').optional({ values: 'falsy' }).isIn(BLOOD_GROUPS).withMessage(`bloodGroup must be one of ${BLOOD_GROUPS.join(', ')}.`),
+    body('emergencyContactName').optional({ values: 'falsy' }).isString().bail().trim().isLength({ max: 100 }).withMessage('emergencyContactName must be at most 100 characters.'),
+    body('emergencyContactPhone').optional({ values: 'falsy' }).isString().bail().trim().matches(PHONE_RE).withMessage('emergencyContactPhone has an invalid format.'),
     passwordRule('password'),
     body('confirmPassword')
       .isString()
@@ -96,35 +101,23 @@ export const authRules = {
         if (value !== req.body.password) throw new Error('Passwords do not match.');
         return true;
       }),
-    body('departmentId')
-      .if(body('role').equals('DOCTOR'))
-      .isInt({ min: 1, max: 65535 })
-      .withMessage('Please select a valid department for Doctor registration.')
-      .toInt(),
-    body('specialization')
-      .if(body('role').equals('DOCTOR'))
-      .isString()
-      .withMessage('specialization is required for Doctor registration.')
-      .bail()
-      .trim()
-      .isLength({ min: 2, max: 120 })
-      .withMessage('specialization must be 2 to 120 characters.'),
-    body('licenseNumber')
-      .if(body('role').equals('DOCTOR'))
-      .isString()
-      .withMessage('licenseNumber is required for Doctor registration.')
-      .bail()
-      .trim()
-      .isLength({ min: 2, max: 40 })
-      .withMessage('licenseNumber must be 2 to 40 characters.'),
-    body('roomNumber')
-      .if(body('role').equals('DOCTOR'))
-      .optional({ values: 'falsy' })
-      .isString()
-      .bail()
-      .trim()
-      .isLength({ max: 16 })
-      .withMessage('roomNumber must be at most 16 characters.'),
+  ],
+  profile: [
+    body('fullName').optional().isString().bail().trim().isLength({ min: 2, max: 100 }).withMessage('fullName must be 2 to 100 characters.').matches(NAME_RE).withMessage('fullName contains invalid characters.'),
+    body('phone').optional({ nullable: true, values: 'falsy' }).isString().bail().trim().matches(PHONE_RE).withMessage('phone has an invalid format.'),
+  ],
+  changePassword: [
+    body('currentPassword').isString().withMessage('currentPassword is required.').bail().isLength({ min: 1, max: 200 }),
+    passwordRule('newPassword'),
+    body('confirmPassword').isString().bail().custom((v, { req }) => {
+      if (v !== req.body.newPassword) throw new Error('Passwords do not match.');
+      return true;
+    }),
+  ],
+  preferences: [
+    body('appointmentUpdates').optional().isBoolean().toBoolean(),
+    body('tokenAlerts').optional().isBoolean().toBoolean(),
+    body('announcements').optional().isBoolean().toBoolean(),
   ],
 };
 
@@ -191,8 +184,7 @@ export const doctorRules = {
   ],
   create: [
     nameRule('fullName', 100),
-    emailRule('email', false),
-    passwordRule('password'),
+    emailRule('email', true),
     body('phone').optional({ values: 'falsy' }).isString().bail().trim().matches(PHONE_RE).withMessage('phone has an invalid format.'),
     body('departmentId').isInt({ min: 1, max: 65535 }).withMessage('departmentId must be a positive integer.').toInt(),
     body('specialization').isString().withMessage('specialization is required.').bail().trim().isLength({ min: 2, max: 120 }).withMessage('specialization must be 2 to 120 characters.'),
@@ -201,11 +193,15 @@ export const doctorRules = {
     body('isAvailable').optional().isBoolean({ strict: true }).withMessage('isAvailable must be true or false.').toBoolean(),
   ],
   update: [
+    body('fullName').optional().isString().bail().trim().isLength({ min: 2, max: 100 }).withMessage('fullName must be 2 to 100 characters.').matches(NAME_RE).withMessage('fullName contains invalid characters.'),
+    emailRule('email', true),
+    body('phone').optional({ nullable: true, values: 'falsy' }).isString().bail().trim().matches(PHONE_RE).withMessage('phone has an invalid format.'),
     body('departmentId').optional().isInt({ min: 1, max: 65535 }).withMessage('departmentId must be a positive integer.').toInt(),
     body('specialization').optional().isString().bail().trim().isLength({ min: 2, max: 120 }).withMessage('specialization must be 2 to 120 characters.'),
     body('licenseNumber').optional().isString().bail().trim().isLength({ min: 2, max: 40 }).withMessage('licenseNumber must be 2 to 40 characters.'),
     body('roomNumber').optional({ nullable: true }).isString().bail().trim().isLength({ max: 16 }).withMessage('roomNumber must be at most 16 characters.'),
     body('isAvailable').optional().isBoolean({ strict: true }).withMessage('isAvailable must be true or false.').toBoolean(),
+    body('isActive').optional().isBoolean({ strict: true }).withMessage('isActive must be true or false.').toBoolean(),
   ],
   schedules: [
     body('schedules').isArray({ max: 21 }).withMessage('schedules must be an array of at most 21 windows.'),
@@ -282,6 +278,8 @@ export const queueRules = {
   priority: [
     body('priorityLevel').isInt({ min: 1, max: 5 }).withMessage('priorityLevel must be an integer from 1 (Routine) to 5 (Critical).').toInt(),
     body('reason').isString().withMessage('A reason is required.').bail().trim().isLength({ min: 5, max: 255 }).withMessage('reason must be 5 to 255 characters.'),
+    body('clinicalAuthorizer').optional({ values: 'falsy' }).isString().bail().trim().isLength({ max: 120 }).withMessage('clinicalAuthorizer must be at most 120 characters.'),
+    body('isDemoScenario').optional().isBoolean().toBoolean(),
   ],
   complete: [
     body('notes').optional({ values: 'falsy' }).isString().withMessage('notes must be a string.').bail().trim().isLength({ max: 4000 }).withMessage('notes must be at most 4000 characters.'),
@@ -314,15 +312,22 @@ export const recordRules = {
   ],
   create: [
     body('visitId').isInt({ min: 1 }).withMessage('visitId must be a positive integer.').toInt(),
+    body('doctorId').optional({ values: 'falsy', nullable: true }).isInt({ min: 1 }).toInt(),
     body('recordType').isIn(RECORD_TYPES).withMessage(`recordType must be one of ${RECORD_TYPES.join(', ')}.`),
     body('title').isString().withMessage('title is required.').bail().trim().isLength({ min: 2, max: 150 }).withMessage('title must be 2 to 150 characters.'),
     body('content').isString().withMessage('content is required.').bail().trim().isLength({ min: 2, max: 10000 }).withMessage('content must be 2 to 10000 characters.'),
+    body('clinicalAuthorizer').optional({ values: 'falsy' }).isString().bail().trim().isLength({ max: 120 }),
+    body('isReleased').optional().isBoolean().toBoolean(),
+    body('isClinicalLocked').optional().isBoolean().toBoolean(),
     ...vitalRules(false),
   ],
   update: [
     body('recordType').optional().isIn(RECORD_TYPES).withMessage('recordType is invalid.'),
     body('title').optional().isString().bail().trim().isLength({ min: 2, max: 150 }).withMessage('title must be 2 to 150 characters.'),
     body('content').optional().isString().bail().trim().isLength({ min: 2, max: 10000 }).withMessage('content must be 2 to 10000 characters.'),
+    body('clinicalAuthorizer').optional({ values: 'falsy', nullable: true }).isString().bail().trim().isLength({ max: 120 }),
+    body('isReleased').optional().isBoolean().toBoolean(),
+    body('isClinicalLocked').optional().isBoolean().toBoolean(),
     ...vitalRules(true),
   ],
 };
@@ -343,7 +348,7 @@ export const reportRules = {
 // -------------------------------------------------------- staff and audit
 export const userRules = {
   list: [
-    query('role').optional({ values: 'falsy' }).isIn(STAFF_ROLES).withMessage('role filter is invalid.'),
+    query('role').optional({ values: 'falsy' }).isIn(ALL_ROLES).withMessage('role filter is invalid.'),
     query('isActive').optional({ values: 'falsy' }).isIn(['true', 'false', '1', '0']).withMessage('isActive must be true or false.'),
     query('search').optional({ values: 'falsy' }).isString().trim().isLength({ max: 100 }).withMessage('search must be at most 100 characters.'),
     ...paginationRules,
@@ -352,7 +357,7 @@ export const userRules = {
     nameRule('fullName', 100),
     emailRule('email', false),
     passwordRule('password'),
-    body('role').isIn(['ADMIN', 'RECEPTIONIST', 'NURSE']).withMessage('role must be ADMIN, RECEPTIONIST or NURSE (doctors are created through /api/doctors).'),
+    body('role').isIn(ALL_ROLES).withMessage('role must be ADMIN or PATIENT.'),
     body('phone').optional({ values: 'falsy' }).isString().bail().trim().matches(PHONE_RE).withMessage('phone has an invalid format.'),
   ],
   update: [

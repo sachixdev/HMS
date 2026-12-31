@@ -16,7 +16,7 @@ export const API_PHASE = 'Phase 5 - complete academic prototype';
 const REQUIRED_TABLES = [
   'roles', 'users', 'patients', 'departments', 'doctors', 'doctor_schedules', 'appointments',
   'visits', 'queue_entries', 'priority_levels', 'priority_change_history', 'medical_records',
-  'notifications', 'audit_logs', 'app_settings', 'sequence_counters', 'auth_tokens',
+  'notifications', 'audit_logs', 'app_settings', 'sequence_counters', 'sessions',
 ];
 
 /** Cheap liveness check: the process is up and can answer HTTP. */

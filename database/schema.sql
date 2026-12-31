@@ -45,7 +45,7 @@ DROP TABLE IF EXISTS roles;
 -- ============================================================================
 CREATE TABLE roles (
   id          TINYINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  name        VARCHAR(20)      NOT NULL COMMENT 'ADMIN, RECEPTIONIST, DOCTOR, NURSE',
+  name        VARCHAR(20)      NOT NULL COMMENT 'ADMIN, PATIENT',
   description VARCHAR(255)     NOT NULL,
   created_at  DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -97,6 +97,7 @@ CREATE TABLE users (
   email         VARCHAR(120)     NOT NULL,
   password_hash VARCHAR(100)     NOT NULL COMMENT 'bcrypt hash - plaintext passwords are never stored',
   phone         VARCHAR(20)      NULL,
+  notification_prefs JSON        NULL,
   is_active     TINYINT(1)       NOT NULL DEFAULT 1,
   last_login_at DATETIME         NULL,
   created_at    DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -116,6 +117,7 @@ CREATE TABLE users (
 -- ============================================================================
 CREATE TABLE patients (
   id                       BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id                  BIGINT UNSIGNED NULL COMMENT 'Optional linked PATIENT login account',
   patient_code             VARCHAR(16)     NOT NULL COMMENT 'Public unique patient ID, e.g. PT-000001',
   full_name                VARCHAR(120)    NOT NULL,
   date_of_birth            DATE            NOT NULL,
@@ -131,8 +133,11 @@ CREATE TABLE patients (
   updated_at               DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_patients_code (patient_code),
+  UNIQUE KEY uq_patients_user (user_id),
   KEY idx_patients_name (full_name),
   KEY idx_patients_phone (phone),
+  CONSTRAINT fk_patients_user FOREIGN KEY (user_id) REFERENCES users (id)
+    ON DELETE SET NULL ON UPDATE RESTRICT,
   CONSTRAINT fk_patients_created_by FOREIGN KEY (created_by) REFERENCES users (id)
     ON DELETE SET NULL ON UPDATE RESTRICT,
   CONSTRAINT chk_patients_dob CHECK (date_of_birth >= '1900-01-01' AND date_of_birth < '2100-01-01')
@@ -140,16 +145,20 @@ CREATE TABLE patients (
   COMMENT='Patient master records (fictional demo data)';
 
 -- ============================================================================
--- 6. doctors - clinical profiles linked 1:1 to a user account
+-- 6. doctors - independent hospital entities (no login accounts)
 -- ============================================================================
 CREATE TABLE doctors (
   id              INT UNSIGNED     NOT NULL AUTO_INCREMENT,
-  user_id         BIGINT UNSIGNED  NOT NULL,
+  user_id         BIGINT UNSIGNED  NULL COMMENT 'Unused legacy column (doctors have no login accounts)',
+  full_name       VARCHAR(100)     NOT NULL,
+  email           VARCHAR(120)     NULL,
+  phone           VARCHAR(20)      NULL,
   department_id   SMALLINT UNSIGNED NOT NULL,
   specialization  VARCHAR(120)     NOT NULL,
   license_number  VARCHAR(40)      NOT NULL,
   room_number     VARCHAR(16)      NULL,
   is_available    TINYINT(1)       NOT NULL DEFAULT 1 COMMENT 'Manual availability toggle for appointments',
+  is_active       TINYINT(1)       NOT NULL DEFAULT 1 COMMENT 'Soft-delete flag managed by ADMIN',
   created_at      DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -157,7 +166,7 @@ CREATE TABLE doctors (
   UNIQUE KEY uq_doctors_license (license_number),
   KEY idx_doctors_department (department_id, is_available),
   CONSTRAINT fk_doctors_user FOREIGN KEY (user_id) REFERENCES users (id)
-    ON DELETE RESTRICT ON UPDATE RESTRICT,
+    ON DELETE SET NULL ON UPDATE RESTRICT,
   CONSTRAINT fk_doctors_department FOREIGN KEY (department_id) REFERENCES departments (id)
     ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
@@ -227,8 +236,10 @@ CREATE TABLE appointments (
   appointment_time    TIME             NOT NULL,
   duration_minutes    SMALLINT UNSIGNED NOT NULL DEFAULT 15,
   reason              VARCHAR(255)     NULL,
-  status              ENUM('BOOKED','CHECKED_IN','COMPLETED','CANCELLED','NO_SHOW') NOT NULL DEFAULT 'BOOKED',
+  status              ENUM('PENDING','BOOKED','CHECKED_IN','COMPLETED','CANCELLED','NO_SHOW') NOT NULL DEFAULT 'BOOKED',
   booked_by           BIGINT UNSIGNED  NULL,
+  approved_by         BIGINT UNSIGNED  NULL,
+  approved_at         DATETIME         NULL,
   checked_in_at       DATETIME         NULL,
   cancelled_by        BIGINT UNSIGNED  NULL,
   cancelled_at        DATETIME         NULL,
@@ -238,7 +249,7 @@ CREATE TABLE appointments (
   -- Generated key: non-NULL only for live appointments. The UNIQUE index on it
   -- prevents two active bookings for the same doctor, date and start time.
   active_slot_key     VARCHAR(64) GENERATED ALWAYS AS (
-                        CASE WHEN status IN ('BOOKED','CHECKED_IN')
+                        CASE WHEN status IN ('PENDING','BOOKED','CHECKED_IN')
                              THEN CONCAT(doctor_id, '|', appointment_date, '|', appointment_time)
                              ELSE NULL END
                       ) STORED,
@@ -367,6 +378,8 @@ CREATE TABLE priority_change_history (
   new_priority      TINYINT UNSIGNED NOT NULL,
   change_type       ENUM('INITIAL_ASSIGNMENT','ESCALATION','DE-ESCALATION','TRANSFER') NOT NULL,
   reason            VARCHAR(255)     NOT NULL,
+  clinical_authorizer VARCHAR(120)   NULL,
+  is_demo_scenario  TINYINT(1)       NOT NULL DEFAULT 0,
   changed_by        BIGINT UNSIGNED  NOT NULL,
   changed_at        DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -401,6 +414,11 @@ CREATE TABLE medical_records (
   pulse_bpm     SMALLINT UNSIGNED NULL,
   weight_kg     DECIMAL(5,2)     NULL,
   height_cm     DECIMAL(5,2)     NULL,
+  is_released   TINYINT(1)       NOT NULL DEFAULT 0,
+  released_at   DATETIME         NULL,
+  released_by   BIGINT UNSIGNED  NULL,
+  clinical_authorizer VARCHAR(120) NULL,
+  is_clinical_locked TINYINT(1)  NOT NULL DEFAULT 0,
   created_by    BIGINT UNSIGNED  NOT NULL,
   created_at    DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME         NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -475,6 +493,21 @@ CREATE TABLE audit_logs (
 -- 17. auth_tokens - hashed, revocable bearer-token records
 -- Migration 005 replaces the cookie-backed sessions created by migration 004.
 -- ============================================================================
+CREATE TABLE sessions (
+  session_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  user_id      BIGINT UNSIGNED NULL,
+  csrf_token   CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  data         JSON NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at   DATETIME NOT NULL,
+  PRIMARY KEY (session_hash),
+  KEY idx_sessions_user (user_id, expires_at),
+  KEY idx_sessions_expires (expires_at),
+  CONSTRAINT fk_sessions_user FOREIGN KEY (user_id) REFERENCES users (id)
+    ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+  COMMENT='Server-side HTTP sessions with CSRF tokens';
+
 CREATE TABLE auth_tokens (
   token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   user_id    BIGINT UNSIGNED NOT NULL,

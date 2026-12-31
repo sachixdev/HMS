@@ -1,91 +1,73 @@
-// Login page logic.
+// Centralized login — backend determines ADMIN vs PATIENT automatically from MySQL.
 import { api, ApiError } from './api.js';
-import { $, ROLE_HOME, setBusy } from './ui.js';
 
-const form = $('#login-form');
-const emailInput = $('#login-email');
-const passwordInput = $('#login-password');
-const alertBox = $('#login-alert');
-const submitBtn = $('#login-submit');
-const toggleBtn = $('#toggle-password');
-const roleBadge = $('#login-role-badge');
-const registerLink = $('#login-register-link');
+const form = document.getElementById('login-form');
+const emailInput = document.getElementById('login-email');
+const passwordInput = document.getElementById('login-password');
+const alertBox = document.getElementById('login-alert');
+const submitBtn = document.getElementById('login-submit');
+const toggleBtn = document.getElementById('toggle-password');
+const themeBtn = document.getElementById('auth-theme-toggle');
 
-const ROLE_META = {
-  PATIENT: { label: 'Patient Portal', icon: 'bi-person-heart' },
-  DOCTOR: { label: 'Doctor Portal', icon: 'bi-heart-pulse' },
-  NURSE: { label: 'Nurse Portal', icon: 'bi-bandaid' },
-  RECEPTIONIST: { label: 'Receptionist Portal', icon: 'bi-person-vcard' },
-  ADMIN: { label: 'Administrator Portal', icon: 'bi-shield-lock' },
-};
-
-const requestedRole = new URLSearchParams(window.location.search).get('role')?.toUpperCase();
-if (requestedRole && ROLE_META[requestedRole]) {
-  if (roleBadge) {
-    roleBadge.innerHTML = `<i class="bi ${ROLE_META[requestedRole].icon}" aria-hidden="true"></i><span>${ROLE_META[requestedRole].label}</span>`;
-    roleBadge.classList.remove('d-none');
-  }
-  if (registerLink) registerLink.href = `/register.html?role=${requestedRole}`;
+function syncTheme() {
+  const dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+  if (themeBtn) themeBtn.querySelector('i').className = dark ? 'bi bi-sun' : 'bi bi-moon-stars';
 }
+syncTheme();
+themeBtn?.addEventListener('click', () => {
+  const next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-bs-theme', next);
+  try { window.sessionStorage.setItem('mq-theme', next); } catch { /* ignore */ }
+  syncTheme();
+});
 
-function showError(message) {
-  alertBox.textContent = message;
+toggleBtn.addEventListener('click', () => {
+  const show = passwordInput.type === 'password';
+  passwordInput.type = show ? 'text' : 'password';
+  toggleBtn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+});
+
+function showError(msg) {
+  alertBox.textContent = msg;
   alertBox.classList.remove('d-none');
 }
 
-function safeNext() {
-  const params = new URLSearchParams(window.location.search);
-  const next = params.get('next');
-  // Only allow same-origin absolute paths (never protocol-relative or external URLs).
-  if (next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login.html') && !next.startsWith('/register.html') && !next.startsWith('/index.html') && next !== '/') return next;
+function safeNext(role) {
+  const next = new URLSearchParams(window.location.search).get('next');
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return null;
+  if (role === 'ADMIN' && next.startsWith('/admin/')) return next;
+  if (role === 'PATIENT' && next.startsWith('/patient/')) return next;
   return null;
 }
 
-toggleBtn.addEventListener('click', () => {
-  const showing = passwordInput.type === 'text';
-  passwordInput.type = showing ? 'password' : 'text';
-  toggleBtn.setAttribute('aria-label', showing ? 'Show password' : 'Hide password');
-  toggleBtn.setAttribute('aria-pressed', String(!showing));
-  toggleBtn.querySelector('i').className = `bi ${showing ? 'bi-eye' : 'bi-eye-slash'}`;
-});
-
-form.addEventListener('submit', async (event) => {
-  event.preventDefault();
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
   alertBox.classList.add('d-none');
   const email = emailInput.value.trim();
   const password = passwordInput.value;
-  if (!email || !password) {
-    showError('Enter your e-mail address and password.');
-    (email ? passwordInput : emailInput).focus();
-    return;
-  }
-  setBusy(submitBtn, true, 'Signing in…');
+  if (!email || !password) return showError('Enter your email and password.');
+
+  submitBtn.disabled = true;
+  submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Signing in…';
   try {
-    const user = await api.login(email, password);
-    const target = safeNext() || ROLE_HOME[user.role] || '/dashboard.html';
+    const res = await api.login(email, password);
+    const target = safeNext(res.user.role) || res.redirectTo || (res.user.role === 'ADMIN' ? '/admin/dashboard.html' : '/patient/dashboard.html');
     window.location.replace(target);
   } catch (err) {
-    setBusy(submitBtn, false);
-    if (err instanceof ApiError && err.status === 429) {
-      showError('Too many sign-in attempts. Please wait a few minutes and try again.');
-    } else {
-      showError(err?.message || 'Sign-in failed. Please try again.');
-    }
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = '<i class="bi bi-box-arrow-in-right me-1"></i>Login';
+    showError(err instanceof ApiError ? err.message : 'Login failed. Please try again.');
     passwordInput.value = '';
     passwordInput.focus();
   }
 });
 
-// If a valid session already exists, go straight to the role home page.
+// Redirect immediately if already signed in
 (async () => {
   try {
-    const user = await api.me();
-    if (user) {
-      const fallback = ROLE_HOME[user.role] || '/display.html';
-      const target = user.role === 'PATIENT' ? fallback : safeNext() || fallback;
-      window.location.replace(target);
+    const res = await api.me();
+    if (res?.user) {
+      window.location.replace(res.redirectTo || (res.user.role === 'ADMIN' ? '/admin/dashboard.html' : '/patient/dashboard.html'));
     }
-  } catch {
-    /* not signed in */
-  }
+  } catch { /* not authenticated */ }
 })();

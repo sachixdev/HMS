@@ -1,4 +1,6 @@
-// Applies the crisp MediQueue white-and-green light theme before first paint (CSP-safe).
+// Applies light/dark theme before first paint (CSP-safe, no localStorage).
 (function () {
-  document.documentElement.setAttribute('data-bs-theme', 'light');
+  var saved = window.sessionStorage ? window.sessionStorage.getItem('mq-theme') : null;
+  var theme = saved === 'dark' || saved === 'light' ? saved : 'light';
+  document.documentElement.setAttribute('data-bs-theme', theme);
 })();

@@ -30,6 +30,7 @@ import * as patientRepo from '../repositories/patient.repo.js';
 import * as sequenceRepo from '../repositories/sequence.repo.js';
 import * as doctorRepo from '../repositories/doctor.repo.js';
 import * as recordRepo from '../repositories/record.repo.js';
+import * as notificationRepo from '../repositories/notification.repo.js';
 import { allocateVisitCode } from './visit.service.js';
 
 // ------------------------------------------------------------------ helpers
@@ -611,18 +612,41 @@ export async function callNext(departmentId, actor, input = {}, meta = {}) {
       room: entry.assignedDoctorRoom ?? null,
       status: 'CALLED',
     };
-    realtime.publishQueueCalled(departmentId, { ...publicInfo, tokenId: entry.tokenId, entry }, publicInfo);
+    realtime.publishQueueCalled(departmentId, { ...publicInfo, tokenId: entry.tokenId, entry }, publicInfo, entry.patientId);
     await publishDepartmentUpdate(departmentId);
+    try {
+      const patient = await patientRepo.findById(entry.patientId);
+      if (patient?.user_id) {
+        const nid = await notificationRepo.create(null, {
+          userId: Number(patient.user_id),
+          title: `Token ${publicInfo.tokenLabel} called`,
+          message: `Please proceed${entry.assignedDoctorRoom ? ` to Room ${entry.assignedDoctorRoom}` : ''} for your consultation.`,
+          type: 'SUCCESS',
+          link: '/patient/token.html',
+        });
+        realtime.publishNotification({ userId: Number(patient.user_id), notification: { id: nid, title: `Token ${publicInfo.tokenLabel} called`, type: 'SUCCESS' } });
+      }
+    } catch {
+      /* notification error must not fail call-next */
+    }
 
     return { entry, heapSize: engineInfo?.heapSize ?? null, trace: engineInfo?.trace ?? null };
   });
 }
 
 // ----------------------------------------------------------- update priority
-/** Change priority (clinical staff only, reason required). Updates the heap only for WAITING entries. */
+/**
+ * Change priority (ADMIN with documented clinical authorization OR explicit
+ * academic demo scenario). Updates the C++ Max Heap for WAITING entries.
+ */
 export async function updatePriority(entryId, input, actor, meta = {}) {
-  if (!['DOCTOR', 'NURSE'].includes(actor.role)) {
-    throw new ApiError(403, 'FORBIDDEN', 'Only authorised clinical staff can change priority.');
+  if (actor.role !== 'ADMIN') {
+    throw new ApiError(403, 'FORBIDDEN', 'Only administrators recording authorised clinical assessments may change priority.');
+  }
+  const isDemoScenario = Boolean(input.isDemoScenario);
+  const clinicalAuthorizer = input.clinicalAuthorizer ? String(input.clinicalAuthorizer).trim().replace(/\s+/g, ' ') : '';
+  if (!isDemoScenario && clinicalAuthorizer.length < 3) {
+    throw ApiError.badRequest('Enter the authorizing clinical professional name/ID, or mark this as a fictional demo scenario.');
   }
   const reason = input.reason.trim().replace(/\s+/g, ' ');
   if (reason.length < 5) throw ApiError.badRequest('A reason of at least 5 characters is required.');
@@ -657,6 +681,8 @@ export async function updatePriority(entryId, input, actor, meta = {}) {
         newPriority,
         changeType,
         reason,
+        clinicalAuthorizer: isDemoScenario ? 'Fictional Academic Demo' : clinicalAuthorizer,
+        isDemoScenario,
         changedBy: actor.id,
       });
       await auditService.record(conn, {
@@ -664,8 +690,8 @@ export async function updatePriority(entryId, input, actor, meta = {}) {
         action: changeType === 'ESCALATION' ? 'PRIORITY_ESCALATED' : 'PRIORITY_DE_ESCALATED',
         entityType: 'QUEUE_ENTRY',
         entityId: row.token_id,
-        description: `Priority ${previousPriority} -> ${newPriority}: ${reason}`,
-        metadata: { entryId: Number(row.id), departmentId, from: previousPriority, to: newPriority, changeType, reason },
+        description: `${isDemoScenario ? '[DEMO] ' : ''}Priority ${previousPriority} -> ${newPriority}: ${reason}`,
+        metadata: { entryId: Number(row.id), departmentId, from: previousPriority, to: newPriority, changeType, reason, clinicalAuthorizer: isDemoScenario ? 'DEMO' : clinicalAuthorizer, isDemoScenario },
         ipAddress: meta.ip,
       });
       return { row, previousPriority, newPriority, changeType, now };
@@ -710,17 +736,23 @@ export async function updatePriority(entryId, input, actor, meta = {}) {
     }
 
     const entry = mapQueueEntry(await queueRepo.findById(changed.row.id));
-    realtime.publishPriorityChanged(departmentId, {
+    realtime.publishPriorityChanged(
       departmentId,
-      tokenId: entry.tokenId,
-      tokenNumber: entry.tokenNumber,
-      previousPriority: changed.previousPriority,
-      priorityLevel: changed.newPriority,
-      changeType: changed.changeType,
-      changedByRole: actor.role,
-      changedByName: actor.fullName,
-      reason,
-    });
+      {
+        departmentId,
+        tokenId: entry.tokenId,
+        tokenNumber: entry.tokenNumber,
+        previousPriority: changed.previousPriority,
+        priorityLevel: changed.newPriority,
+        changeType: changed.changeType,
+        changedByRole: actor.role,
+        changedByName: actor.fullName,
+        clinicalAuthorizer: isDemoScenario ? 'Fictional Academic Demo' : clinicalAuthorizer,
+        isDemoScenario,
+        reason,
+      },
+      entry.patientId
+    );
     await publishDepartmentUpdate(departmentId);
 
     return {
@@ -832,7 +864,7 @@ export async function completeConsultation(entryId, input, actor, meta = {}) {
       tokenLabel: label(entry.departmentCode, entry.tokenNumber),
       status: 'COMPLETED',
     };
-    realtime.publishEntryCompleted(departmentId, { ...publicInfo, tokenId: entry.tokenId, entry }, publicInfo);
+    realtime.publishEntryCompleted(departmentId, { ...publicInfo, tokenId: entry.tokenId, entry }, publicInfo, entry.patientId);
     await publishDepartmentUpdate(departmentId);
     return { entry };
   });
@@ -1045,7 +1077,8 @@ export async function transferEntry(entryId, input, actor, meta = {}) {
         reason,
       },
       null,
-      null
+      null,
+      oldEntry.patientId
     );
     await publishDepartmentUpdate(fromDepartmentId);
     await publishDepartmentUpdate(toDepartmentId);
@@ -1173,4 +1206,98 @@ export async function getPublicDepartment(code) {
   if (!dept || !dept.is_active) throw new ApiError(404, 'NOT_FOUND', 'Department was not found.');
   const levels = new Map((await queueRepo.priorityLevels()).map((l) => [Number(l.level), l]));
   return { generatedAt: new Date().toISOString(), department: await buildPublicDepartment(dept, levels) };
+}
+
+export async function listConsultations(query = {}) {
+  const page = Math.max(1, Number.parseInt(query.page ?? '1', 10) || 1);
+  const limit = Math.min(100, Math.max(1, Number.parseInt(query.limit ?? '25', 10) || 25));
+  const { rows, total } = await queueRepo.listConsultations({
+    status: query.status || undefined,
+    departmentId: query.departmentId ? Number(query.departmentId) : undefined,
+    date: query.date || undefined,
+    page,
+    limit,
+  });
+  return {
+    items: rows.map(mapQueueEntry),
+    meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
+}
+
+export async function listEmergencyActive() {
+  const rows = await queueRepo.listEmergencyActive();
+  return rows.map(mapQueueEntry);
+}
+
+/** Patient-safe live queue snapshot driven strictly by the real C++ Max Heap engine. */
+export async function getPatientQueueStatus(patientId) {
+  const activeRows = await queueRepo.findActiveByPatient(patientId);
+  if (activeRows.length === 0) {
+    return { activeToken: null, tracking: null, generatedAt: new Date().toISOString() };
+  }
+  const entry = mapQueueEntry(activeRows[0]);
+  const dept = await departmentRepo.findById(entry.departmentId);
+  const activeServing = await queueRepo.listByDepartmentAndStatus(entry.departmentId, ['CALLED', 'IN_CONSULTATION'], 'called_time_desc');
+  const nowServing = activeServing.map((r) => ({
+    tokenLabel: label(entry.departmentCode, r.token_number),
+    room: r.assigned_doctor_room ?? null,
+    status: r.status,
+  }));
+
+  let position = null;
+  let patientsAhead = null;
+  let engineReady = engineService.isReady();
+  let totalWaiting = null;
+
+  if (entry.status === 'WAITING' && engineReady) {
+    try {
+      const ordered = await engineService.request('list_ordered', { departmentId: entry.departmentId });
+      const list = ordered.ordered ?? [];
+      totalWaiting = list.length;
+      const idx = list.findIndex((e) => e.queueEntryId === entry.tokenId);
+      if (idx >= 0) {
+        position = idx + 1;
+        patientsAhead = idx;
+      }
+    } catch {
+      engineReady = false;
+    }
+  }
+
+  // Transparent estimate: 12 minutes per patient ahead (explicitly labelled as estimate).
+  const avgMinutesPerPatient = 12;
+  const estimatedWaitMinutes = entry.status === 'WAITING' && patientsAhead !== null
+    ? patientsAhead * avgMinutesPerPatient
+    : entry.status === 'CALLED' || entry.status === 'IN_CONSULTATION'
+      ? 0
+      : null;
+
+  return {
+    activeToken: {
+      tokenId: entry.tokenId,
+      tokenLabel: label(entry.departmentCode, entry.tokenNumber),
+      tokenNumber: entry.tokenNumber,
+      departmentId: entry.departmentId,
+      departmentCode: entry.departmentCode,
+      departmentName: entry.departmentName,
+      doctorName: entry.assignedDoctorName,
+      room: entry.assignedDoctorRoom,
+      status: entry.status,
+      checkInTime: entry.checkInTime,
+      calledTime: entry.calledTime,
+      priorityLevel: entry.priorityLevel,
+      priorityName: entry.priorityName,
+    },
+    tracking: {
+      engineReady,
+      position,
+      patientsAhead,
+      totalWaiting,
+      nowServing,
+      estimatedWaitMinutes,
+      estimateNotice: 'Estimated waiting times are approximate and may change based on clinical urgency.',
+      departmentLocation: dept?.location ?? null,
+    },
+    generatedAt: new Date().toISOString(),
+  };
 }

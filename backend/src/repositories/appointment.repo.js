@@ -9,6 +9,8 @@ const UPDATE_COLUMNS = {
   appointmentTime: 'appointment_time',
   durationMinutes: 'duration_minutes',
   reason: 'reason',
+  approvedBy: 'approved_by',
+  approvedAt: 'approved_at',
   checkedInAt: 'checked_in_at',
   cancelledBy: 'cancelled_by',
   cancelledAt: 'cancelled_at',
@@ -18,16 +20,15 @@ const UPDATE_COLUMNS = {
 
 const BASE_SELECT = `
   SELECT a.id, a.appointment_code, a.patient_id, a.doctor_id, a.appointment_date, a.appointment_time,
-         a.duration_minutes, a.reason, a.status, a.booked_by, a.checked_in_at, a.cancelled_by,
-         a.cancelled_at, a.cancellation_reason, a.created_at, a.updated_at,
+         a.duration_minutes, a.reason, a.status, a.booked_by, a.approved_by, a.approved_at,
+         a.checked_in_at, a.cancelled_by, a.cancelled_at, a.cancellation_reason, a.created_at, a.updated_at,
          p.patient_code, p.full_name AS patient_name, p.phone AS patient_phone,
-         du.full_name AS doctor_name, doc.department_id, doc.room_number AS doctor_room,
+         doc.full_name AS doctor_name, doc.department_id, doc.room_number AS doctor_room,
          dep.code AS department_code, dep.name AS department_name,
          bu.full_name AS booked_by_name, cu.full_name AS cancelled_by_name
     FROM appointments a
     JOIN patients p ON p.id = a.patient_id
     JOIN doctors doc ON doc.id = a.doctor_id
-    JOIN users du ON du.id = doc.user_id
     JOIN departments dep ON dep.id = doc.department_id
     LEFT JOIN users bu ON bu.id = a.booked_by
     LEFT JOIN users cu ON cu.id = a.cancelled_by`;
@@ -37,7 +38,7 @@ export async function create(conn, data) {
     `INSERT INTO appointments
        (appointment_code, patient_id, doctor_id, appointment_date, appointment_time, duration_minutes,
         reason, status, booked_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'BOOKED', ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       data.appointmentCode,
       data.patientId,
@@ -46,6 +47,7 @@ export async function create(conn, data) {
       data.appointmentTime,
       data.durationMinutes,
       data.reason ?? null,
+      data.status ?? 'BOOKED',
       data.bookedBy ?? null,
     ]
   );
@@ -89,7 +91,7 @@ export async function list({ date, doctorId, patientId, status, search, page, li
     params.push(status);
   }
   if (search) {
-    where.push('(a.appointment_code LIKE ? OR p.patient_code LIKE ? OR p.full_name LIKE ? OR du.full_name LIKE ?)');
+    where.push('(a.appointment_code LIKE ? OR p.patient_code LIKE ? OR p.full_name LIKE ? OR doc.full_name LIKE ?)');
     const pattern = likePattern(search);
     params.push(pattern, pattern, pattern, pattern);
   }
@@ -99,7 +101,6 @@ export async function list({ date, doctorId, patientId, status, search, page, li
        FROM appointments a
        JOIN patients p ON p.id = a.patient_id
        JOIN doctors doc ON doc.id = a.doctor_id
-       JOIN users du ON du.id = doc.user_id
        ${whereSql}`,
     params
   );
@@ -118,7 +119,7 @@ export async function findOverlap(conn, { doctorId, date, startTime, durationMin
   const [rows] = await conn.execute(
     `SELECT id, appointment_code, appointment_time, duration_minutes, status
        FROM appointments
-      WHERE doctor_id = ? AND appointment_date = ? AND status IN ('BOOKED','CHECKED_IN') AND id <> ?
+      WHERE doctor_id = ? AND appointment_date = ? AND status IN ('PENDING','BOOKED','CHECKED_IN') AND id <> ?
         AND appointment_time < ADDTIME(?, SEC_TO_TIME(? * 60))
         AND ADDTIME(appointment_time, SEC_TO_TIME(duration_minutes * 60)) > ?
       LIMIT 1`,

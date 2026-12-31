@@ -3,50 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Live token display • MediQueue</title>
+  <title>Live Token Display • MediQueue Hospital</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
-  <link rel="apple-touch-icon" href="/assets/favicon.svg">
   <link rel="stylesheet" href="/vendor/bootstrap/css/bootstrap.min.css">
   <link rel="stylesheet" href="/vendor/bootstrap-icons.css">
-  <link rel="stylesheet" href="/css/app.css">
-  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/css/portal.css">
 </head>
 <body class="mq-display-body">
-  <div class="mq-display-wrap">
-    <header class="mq-display-header d-flex flex-wrap align-items-center gap-3 mb-4">
-      <div class="d-flex align-items-center gap-2 me-auto">
-        <span class="mq-brand-mark" aria-hidden="true"><i class="bi bi-heart-pulse-fill"></i></span>
+  <div class="container-fluid px-4 py-4">
+    <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4 pb-3 border-bottom border-light border-opacity-10">
+      <div class="d-flex align-items-center gap-3">
+        <img src="/assets/favicon.svg" alt="MediQueue logo" class="mq-brand-logo">
         <div>
-          <h1 class="h3 mb-0 mq-display-title">MediQueue <span class="fw-normal">— Live token display</span></h1>
-          <p class="small mb-0 text-body-secondary">Waiting tokens in service order. No patient names are shown.</p>
+          <h1 class="h3 fw-bold text-white mb-0">MediQueue — Live Token Display</h1>
+          <small class="text-white-50">Tokens in C++ Max Heap priority order. No private patient data is shown.</small>
         </div>
       </div>
-      <div class="text-end">
-        <div class="h4 mb-0 mq-display-clock" id="display-clock" aria-hidden="true">--:--:--</div>
-        <div class="small text-body-secondary" id="display-date">—</div>
+      <div class="d-flex align-items-center gap-3">
+        <div class="text-end">
+          <div class="h4 mb-0 mq-tabular text-white" id="display-clock">--:--:--</div>
+          <small class="text-white-50" id="display-date">—</small>
+        </div>
+        <span class="badge text-bg-success" id="display-conn">Connecting…</span>
+        <a href="/index.html" class="btn btn-sm btn-outline-light">Home</a>
+        <a href="/login.html" class="btn btn-sm btn-primary">Login</a>
       </div>
-      <span class="mq-display-conn" id="display-conn" role="status" aria-live="polite"><i class="bi bi-broadcast" aria-hidden="true"></i><span>Connecting…</span></span>
-      <span id="display-user-pill" class="mq-role-pill mq-role-patient d-none"></span>
-      <a class="btn btn-sm btn-outline-primary d-none" id="display-dashboard-link" href="/dashboard.html"><i class="bi bi-speedometer2 me-1" aria-hidden="true"></i>Dashboard</a>
-      <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="display-logout-btn"><i class="bi bi-box-arrow-right me-1" aria-hidden="true"></i>Logout</button>
-      <a class="btn btn-sm btn-outline-primary" id="display-home-link" href="/index.html"><i class="bi bi-house me-1" aria-hidden="true"></i>Home</a>
-      <a class="btn btn-sm btn-primary" id="display-login-link" href="/login.html"><i class="bi bi-box-arrow-in-right me-1" aria-hidden="true"></i>Login</a>
     </header>
 
-    <div id="display-notice" class="alert alert-warning d-none" role="status"></div>
-    <div id="display-alert" class="alert alert-danger d-none" role="alert"></div>
-
+    <div id="display-alert" class="alert alert-warning d-none"></div>
     <main id="display-grid" class="row g-3" aria-live="polite">
-      <div class="col-12"><div class="mq-empty">No departments are showing live tokens yet.</div></div>
+      <div class="col-12 text-center py-5 text-white-50">Loading live department queues…</div>
     </main>
 
-    <footer class="mt-4 pt-3 border-top small text-body-secondary d-flex flex-wrap gap-3 justify-content-between">
-      <span><i class="bi bi-heart-pulse me-1 text-primary" aria-hidden="true"></i>MediQueue Hospital Management System • Live Priority Queue Display</span>
-      <span id="display-updated">Last update: —</span>
+    <footer class="mt-4 pt-3 border-top border-light border-opacity-10 small text-white-50 d-flex flex-wrap justify-content-between gap-2">
+      <span>MediQueue Hospital • Academic prototype using fictional data only</span>
+      <span id="display-updated">Last updated: —</span>
     </footer>
   </div>
 
-  <script src="/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <script src="/js/display.js" type="module"></script>
 </body>

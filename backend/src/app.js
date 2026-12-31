@@ -1,13 +1,14 @@
 // Express application factory.
-// Wires security middleware, bearer authentication, the API router, static
-// frontend/vendor assets and error handlers. Kept separate from server.js so tests
-// can import the app without listening.
+// Wires security middleware, MySQL-backed HTTP sessions, CSRF protection,
+// server-side role-protected portal pages (/admin/* and /patient/*), API router,
+// static public/vendor assets, and error handlers.
 import path from 'node:path';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { env, PROJECT_ROOT } from './config/env.js';
 import { apiRateLimiter } from './middleware/rateLimit.js';
+import { attachSession, requireCsrf, requirePageRole } from './middleware/auth.js';
 import apiRouter from './routes/index.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -25,7 +26,7 @@ export function createApp() {
     app.set('trust proxy', env.trustProxy);
   }
 
-  // Hospital and staff responses must not be cached by clients or intermediaries.
+  // Prevent browser & proxy caching of hospital data and authenticated portals.
   app.use((req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Pragma', 'no-cache');
@@ -33,8 +34,6 @@ export function createApp() {
     next();
   });
 
-  // Security headers. CSP allows only same-origin scripts/styles and WebSocket
-  // connections to this server. HSTS is enabled only in production.
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'same-site' },
@@ -58,19 +57,18 @@ export function createApp() {
     })
   );
 
-  // Restricted CORS: only active when CORS_ORIGINS lists explicit origins.
   if (env.corsOrigins.length > 0) {
     app.use(
       cors({
         origin: env.corsOrigins,
+        credentials: true,
         methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-        allowedHeaders: ['Content-Type', 'Authorization'],
+        allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
       })
     );
   }
 
-  // Vendor assets (Bootstrap 5, Bootstrap Icons, Chart.js) served locally so the
-  // application works without a CDN. Socket.IO client is served at /socket.io/socket.io.js.
+  // Local vendor assets (no CDN)
   const vendorFiles = {
     '/vendor/bootstrap/css/bootstrap.min.css': 'bootstrap/dist/css/bootstrap.min.css',
     '/vendor/bootstrap/js/bootstrap.bundle.min.js': 'bootstrap/dist/js/bootstrap.bundle.min.js',
@@ -79,7 +77,6 @@ export function createApp() {
   };
   for (const [routePath, file] of Object.entries(vendorFiles)) {
     app.get(routePath, (req, res, next) => {
-      // Keep static assets out of browser and intermediary caches.
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Pragma', 'no-cache');
       res.setHeader('Expires', '0');
@@ -101,8 +98,11 @@ export function createApp() {
     })
   );
 
-  // Frontend (multi-page static application). Not mounted when the folder is absent.
-  // Frontend files share the same no-store policy as API responses.
+  // Server-side route protection for dedicated role portals (URL tampering prevention).
+  app.use('/admin', requirePageRole('ADMIN'));
+  app.use('/patient', requirePageRole('PATIENT'));
+
+  // Static frontend assets & HTML pages (protected prefixes above execute first).
   app.use(
     express.static(FRONTEND_DIR, {
       index: 'index.html',
@@ -119,11 +119,9 @@ export function createApp() {
     })
   );
 
-  // API requests never hit the static handler first for JSON routes; body limits are 100 kB.
   app.use(express.json({ limit: '100kb' }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
 
-  // Small request log for API calls (no bodies, no cookies, no credentials).
   app.use((req, res, next) => {
     if (!req.originalUrl.startsWith('/api')) return next();
     const startedAt = process.hrtime.bigint();
@@ -139,7 +137,8 @@ export function createApp() {
   });
 
   app.use('/api', apiRateLimiter);
-
+  app.use('/api', attachSession);
+  app.use('/api', requireCsrf);
   app.use('/api', apiRouter);
 
   app.use(notFound);

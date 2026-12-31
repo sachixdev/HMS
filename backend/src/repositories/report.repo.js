@@ -11,12 +11,11 @@ export async function patientsRows() {
 export async function appointmentsRows(dateFrom, dateTo) {
   return query(
     `SELECT a.appointment_code, a.appointment_date, a.appointment_time, a.duration_minutes, a.status,
-            p.patient_code, p.full_name AS patient_name, du.full_name AS doctor_name,
+            p.patient_code, p.full_name AS patient_name, doc.full_name AS doctor_name,
             dep.code AS department_code, a.reason
        FROM appointments a
        JOIN patients p ON p.id = a.patient_id
        JOIN doctors doc ON doc.id = a.doctor_id
-       JOIN users du ON du.id = doc.user_id
        JOIN departments dep ON dep.id = doc.department_id
       WHERE a.appointment_date >= ? AND a.appointment_date <= ?
       ORDER BY a.appointment_date ASC, a.appointment_time ASC, a.id ASC`,
@@ -30,14 +29,13 @@ export async function queueHistoryRows(dateFrom, dateTo) {
             p.patient_code, p.full_name AS patient_name, q.priority_level, pl.name AS priority_name,
             q.status, q.check_in_time, q.called_time, q.consultation_start_time, q.completion_time,
             ROUND(TIMESTAMPDIFF(SECOND, q.check_in_time, q.called_time) / 60, 2) AS wait_minutes,
-            du.full_name AS doctor_name
+            doc.full_name AS doctor_name
        FROM queue_entries q
        JOIN visits v ON v.id = q.visit_id
        JOIN patients p ON p.id = v.patient_id
        JOIN departments d ON d.id = q.department_id
        JOIN priority_levels pl ON pl.level = q.priority_level
        LEFT JOIN doctors doc ON doc.id = q.assigned_doctor_id
-       LEFT JOIN users du ON du.id = doc.user_id
       WHERE q.token_date >= ? AND q.token_date <= ?
       ORDER BY q.token_date ASC, q.department_id ASC, q.token_number ASC`,
     [dateFrom, dateTo]

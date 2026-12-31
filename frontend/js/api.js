@@ -1,11 +1,7 @@
-// Central API client for MediQueue.
-// - sends the in-tab bearer token in the Authorization header
-// - never sends cookies or stores authenticated responses
-// - unwraps the { success, data, meta } envelope and throws ApiError
-// - handles 401 globally (redirects to login, except for /api/auth/*)
-// - supports AbortController cancellation
-const ACCESS_TOKEN_KEY = 'mq-access-token';
-let accessToken = window.sessionStorage.getItem(ACCESS_TOKEN_KEY);
+// Central API client for MediQueue (MySQL-backed HttpOnly session cookie + CSRF token).
+// Zero localStorage/sessionStorage auth tokens; credentials travel only via HttpOnly cookie.
+let csrfToken = null;
+let csrfPromise = null;
 
 export class ApiError extends Error {
   constructor(message, { status = 0, code = 'ERROR', details = null, saved = false } = {}) {
@@ -18,39 +14,44 @@ export class ApiError extends Error {
   }
 }
 
-export function setAccessToken(token) {
-  accessToken = token || null;
-  if (accessToken) window.sessionStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
-  else window.sessionStorage.removeItem(ACCESS_TOKEN_KEY);
+export function setCsrfToken(token) {
+  csrfToken = token || null;
 }
 
-export function getAccessToken() {
-  return accessToken;
-}
-
-export function clearAccessToken() {
-  setAccessToken(null);
-}
-
-function isApiPath(path) {
-  return path.startsWith('/api/');
+export async function ensureCsrfToken(force = false) {
+  if (csrfToken && !force) return csrfToken;
+  if (!csrfPromise || force) {
+    csrfPromise = fetch('/api/auth/csrf', {
+      method: 'GET',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    })
+      .then((res) => res.json())
+      .then((body) => {
+        csrfToken = body?.data?.csrfToken || null;
+        return csrfToken;
+      })
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+  return csrfPromise;
 }
 
 function redirectToLogin() {
-  if (window.location.pathname.endsWith('/login.html')) return;
+  const p = window.location.pathname;
+  if (p.endsWith('/login.html') || p.endsWith('/register.html') || p.endsWith('/index.html') || p === '/') return;
   const next = encodeURIComponent(window.location.pathname + window.location.search);
   window.location.replace(`/login.html?next=${next}`);
 }
 
-/**
- * Low-level request. Returns the unwrapped `data` for JSON calls or the Response for raw calls.
- * @param {string} path e.g. '/api/patients'
- * @param {{method?: string, body?: any, signal?: AbortSignal, raw?: boolean, skipAuthRedirect?: boolean, query?: object}} options
- */
-export async function request(path, options = {}) {
+export async function request(path, options = {}, retriedCsrf = false) {
   const method = (options.method || 'GET').toUpperCase();
+  const isMutating = !['GET', 'HEAD', 'OPTIONS'].includes(method);
   const headers = { Accept: 'application/json' };
   let url = path;
+
   if (options.query) {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(options.query)) {
@@ -60,8 +61,18 @@ export async function request(path, options = {}) {
     if (qs) url += (url.includes('?') ? '&' : '?') + qs;
   }
 
-  const init = { method, credentials: 'omit', cache: 'no-store', headers, signal: options.signal };
-  if (accessToken && isApiPath(path) && path !== '/api/auth/login') headers.Authorization = `Bearer ${accessToken}`;
+  if (isMutating) {
+    const token = await ensureCsrfToken();
+    if (token) headers['X-CSRF-Token'] = token;
+  }
+
+  const init = {
+    method,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers,
+    signal: options.signal,
+  };
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
     init.body = JSON.stringify(options.body);
@@ -72,13 +83,24 @@ export async function request(path, options = {}) {
     res = await fetch(url, init);
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
-    throw new ApiError('Network error: the server could not be reached. Check your connection and try again.', { status: 0, code: 'NETWORK_ERROR' });
+    throw new ApiError('Network error: the server could not be reached. Please try again.', {
+      status: 0,
+      code: 'NETWORK_ERROR',
+    });
   }
 
-  if (res.status === 401 && isApiPath(path) && path !== '/api/auth/login' && !options.skipAuthRedirect) {
-    clearAccessToken();
+  // Refresh CSRF token once if server rotated/expired the anonymous session.
+  if (res.status === 403 && !retriedCsrf && isMutating) {
+    const peek = await res.clone().json().catch(() => null);
+    if (peek?.error?.code === 'CSRF_INVALID') {
+      await ensureCsrfToken(true);
+      return request(path, options, true);
+    }
+  }
+
+  if (res.status === 401 && path.startsWith('/api/') && !path.startsWith('/api/auth/login') && !options.skipAuthRedirect) {
     redirectToLogin();
-    throw new ApiError('Your access token has expired or is invalid. Please sign in again.', { status: 401, code: 'UNAUTHORIZED' });
+    throw new ApiError('Your session has expired. Please log in again.', { status: 401, code: 'UNAUTHORIZED' });
   }
 
   if (options.raw) {
@@ -94,22 +116,17 @@ export async function request(path, options = {}) {
   }
 
   if (res.status === 204) return null;
-  let body = null;
-  try {
-    body = await res.json();
-  } catch {
-    body = null;
-  }
+  const body = await res.json().catch(() => null);
   if (!res.ok || body?.success !== true) {
     const err = body?.error || {};
-    const apiError = new ApiError(err.message || `Request failed (${res.status}).`, {
+    throw new ApiError(err.message || `Request failed (${res.status}).`, {
       status: res.status,
       code: err.code || 'ERROR',
       details: err.details || null,
       saved: Boolean(err.details?.saved),
     });
-    throw apiError;
   }
+  if (body.data?.csrfToken) csrfToken = body.data.csrfToken;
   if (body.meta !== undefined) {
     return { data: body.data, meta: body.meta, message: body.message };
   }
@@ -124,7 +141,8 @@ export const api = {
   delete: (path, options = {}) => request(path, { ...options, method: 'DELETE' }),
   async me() {
     const data = await request('/api/auth/me', { skipAuthRedirect: true });
-    return data?.user || null;
+    if (data?.csrfToken) csrfToken = data.csrfToken;
+    return data || null;
   },
   async login(email, password) {
     const data = await request('/api/auth/login', {
@@ -132,8 +150,8 @@ export const api = {
       body: { email, password },
       skipAuthRedirect: true,
     });
-    setAccessToken(data?.accessToken);
-    return data?.user;
+    if (data?.csrfToken) csrfToken = data.csrfToken;
+    return data;
   },
   async register(payload) {
     const data = await request('/api/auth/register', {
@@ -141,19 +159,18 @@ export const api = {
       body: payload,
       skipAuthRedirect: true,
     });
-    setAccessToken(data?.accessToken);
-    return data?.user;
+    if (data?.csrfToken) csrfToken = data.csrfToken;
+    return data;
   },
   async logout() {
     try {
       await request('/api/auth/logout', { method: 'POST', skipAuthRedirect: true });
     } finally {
-      clearAccessToken();
+      csrfToken = null;
     }
   },
 };
 
-/** Download an authorised CSV report through the authenticated API. */
 export async function downloadCsv(type, query = {}) {
   const params = new URLSearchParams();
   for (const [k, v] of Object.entries(query)) {

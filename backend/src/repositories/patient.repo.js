@@ -16,7 +16,7 @@ const UPDATE_COLUMNS = {
 };
 
 const BASE_SELECT = `
-  SELECT p.id, p.patient_code, p.full_name, p.date_of_birth, p.gender, p.phone, p.email, p.address,
+  SELECT p.id, p.user_id, p.patient_code, p.full_name, p.date_of_birth, p.gender, p.phone, p.email, p.address,
          p.blood_group, p.emergency_contact_name, p.emergency_contact_phone, p.created_by,
          p.created_at, p.updated_at, u.full_name AS created_by_name
     FROM patients p
@@ -25,10 +25,11 @@ const BASE_SELECT = `
 export async function create(conn, data) {
   const [result] = await conn.execute(
     `INSERT INTO patients
-       (patient_code, full_name, date_of_birth, gender, phone, email, address, blood_group,
+       (user_id, patient_code, full_name, date_of_birth, gender, phone, email, address, blood_group,
         emergency_contact_name, emergency_contact_phone, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
+      data.userId ?? null,
       data.patientCode,
       data.fullName,
       data.dateOfBirth,
@@ -47,6 +48,11 @@ export async function create(conn, data) {
 
 export async function findById(id) {
   const rows = await query(`${BASE_SELECT} WHERE p.id = ? LIMIT 1`, [id]);
+  return rows[0] ?? null;
+}
+
+export async function findByUserId(userId) {
+  const rows = await query(`${BASE_SELECT} WHERE p.user_id = ? LIMIT 1`, [userId]);
   return rows[0] ?? null;
 }
 
@@ -126,12 +132,11 @@ export async function visitsByPatient(patientId, { page, limit }) {
               d.code AS department_code, d.name AS department_name, q.priority_level,
               pl.name AS priority_name, q.status, q.check_in_time, q.called_time,
               q.consultation_start_time, q.completion_time, q.assigned_doctor_id,
-              du.full_name AS assigned_doctor_name
+              doc.full_name AS assigned_doctor_name, doc.room_number AS assigned_doctor_room
          FROM queue_entries q
          JOIN departments d ON d.id = q.department_id
          JOIN priority_levels pl ON pl.level = q.priority_level
          LEFT JOIN doctors doc ON doc.id = q.assigned_doctor_id
-         LEFT JOIN users du ON du.id = doc.user_id
         WHERE q.visit_id IN (${placeholders(visitIds.length)})
         ORDER BY q.check_in_time ASC, q.id ASC`,
       visitIds
@@ -146,11 +151,10 @@ export async function appointmentsByPatient(patientId, { page, limit }) {
   const offset = (page - 1) * limit;
   const rows = await query(
     `SELECT a.id, a.appointment_code, a.appointment_date, a.appointment_time, a.duration_minutes,
-            a.status, a.reason, a.doctor_id, du.full_name AS doctor_name,
-            dep.code AS department_code, dep.name AS department_name
+            a.status, a.reason, a.doctor_id, doc.full_name AS doctor_name,
+            doc.room_number AS doctor_room, dep.code AS department_code, dep.name AS department_name
        FROM appointments a
        JOIN doctors doc ON doc.id = a.doctor_id
-       JOIN users du ON du.id = doc.user_id
        JOIN departments dep ON dep.id = doc.department_id
       WHERE a.patient_id = ?
       ORDER BY a.appointment_date DESC, a.appointment_time DESC, a.id DESC

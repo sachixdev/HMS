@@ -64,3 +64,12 @@ export async function noShow(req, res, next) {
     next(err);
   }
 }
+
+export async function approve(req, res, next) {
+  try {
+    const appointment = await appointmentService.approveAppointment(req.params.id, req.user, { ip: req.ip });
+    sendSuccess(res, { data: { appointment }, message: 'Appointment approved and booked.' });
+  } catch (err) {
+    next(err);
+  }
+}

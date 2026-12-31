@@ -34,11 +34,8 @@ const ADMIN_PASSWORD = process.env.INITIAL_ADMIN_PASSWORD || process.env.SEED_DE
 const BCRYPT_ROUNDS = Number(process.env.BCRYPT_ROUNDS || 10);
 
 const ROLES = [
-  ['ADMIN', 'System administration, staff accounts, settings and audit review'],
-  ['RECEPTIONIST', 'Patient registration, appointments, check-in and token generation'],
-  ['DOCTOR', 'Consultations, clinical notes and clinician-assigned priorities'],
-  ['NURSE', 'Clinical staff: priority assessment and queue support under supervision'],
-  ['PATIENT', 'Patient self-service portal: view live priority queue and token display'],
+  ['ADMIN', 'Hospital administrator with full operational management access'],
+  ['PATIENT', 'Patient self-service portal (own appointments, tokens, queue tracking and released records)'],
 ];
 
 const PRIORITY_LEVELS = [
@@ -50,15 +47,21 @@ const PRIORITY_LEVELS = [
 ];
 
 const SETTINGS = [
-  ['hospital_name', 'MediQueue Hospital', 'Display name shown on the dashboard and public token display'],
-  ['hospital_tagline', 'Priority-based outpatient queueing', 'Short descriptive line'],
-  ['prototype_notice', 'Priority levels are set manually by authorised clinical staff.', 'Notice shown across the application'],
+  ['hospital_name', 'MediQueue Hospital', 'Display name shown on the homepage, portals and public token display'],
+  ['hospital_tagline', 'Priority-based outpatient queueing powered by C++17', 'Short descriptive line'],
+  ['hospital_phone', '+1 (800) 555-0190', 'Main hospital reception contact number'],
+  ['hospital_emergency_phone', '+1 (800) 555-0199', '24/7 emergency & triage desk phone number'],
+  ['hospital_email', 'contact@mediqueue.example', 'General hospital support email'],
+  ['hospital_address', '42 Wellness Avenue, Medical District', 'Hospital campus street address'],
+  ['hospital_hours', 'Mon - Sat: 8:00 AM - 8:00 PM (Emergency 24/7)', 'Outpatient visiting hours'],
+  ['prototype_notice', 'Academic prototype using fictional data only. Not for real clinical use.', 'Notice shown across the application'],
   ['token_display_refresh_seconds', '10', 'Polling interval for public displays when sockets are unavailable'],
   ['default_slot_minutes', '15', 'Default appointment slot length'],
   ['demo_mode', 'false', 'Marks whether demo data mode is enabled'],
 ];
 
 const TRUNCATE_TABLES = [
+  'sessions',
   'auth_tokens',
   'audit_logs',
   'notifications',

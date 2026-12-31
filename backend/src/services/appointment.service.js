@@ -98,13 +98,14 @@ export async function bookAppointment(input, actor, meta = {}) {
     const doctor = await doctorRepo.lockById(conn, input.doctorId);
     if (!doctor) throw new ApiError(404, 'NOT_FOUND', 'Doctor was not found.');
     const doctorView = await doctorRepo.findById(input.doctorId);
-    if (!doctorView || !doctorView.user_active) throw new ApiError(409, 'CONFLICT', 'Doctor account is inactive.');
+    if (!doctorView || !doctorView.is_active) throw new ApiError(409, 'CONFLICT', 'Doctor profile is inactive.');
     const department = await departmentRepo.findById(doctor.department_id);
     if (!department || !department.is_active) throw new ApiError(409, 'DEPARTMENT_INACTIVE', 'The doctor\'s department is inactive.');
     if (!Number(doctor.is_available)) throw new ApiError(409, 'CONFLICT', 'The doctor is not available for appointments.');
     const patient = await patientRepo.lockById(conn, input.patientId);
     if (!patient) throw new ApiError(404, 'NOT_FOUND', 'Patient was not found.');
 
+    const initialStatus = actor.role === 'PATIENT' ? 'PENDING' : 'BOOKED';
     const { durationMinutes, appointmentTime } = await validateBookableSlot(conn, input.doctorId, input, 0);
     const seq = await sequenceRepo.nextAppointmentCode(conn);
     const appointmentCode = `APT-${String(seq).padStart(6, '0')}`;
@@ -116,35 +117,60 @@ export async function bookAppointment(input, actor, meta = {}) {
       appointmentTime,
       durationMinutes,
       reason: input.reason ? input.reason.trim() : null,
+      status: initialStatus,
       bookedBy: actor.id,
     });
     await auditService.record(conn, {
       userId: actor.id,
-      action: 'APPOINTMENT_BOOKED',
+      action: initialStatus === 'PENDING' ? 'APPOINTMENT_REQUESTED' : 'APPOINTMENT_BOOKED',
       entityType: 'APPOINTMENT',
       entityId: appointmentCode,
-      description: `Booked appointment ${appointmentCode}`,
-      metadata: { appointmentId: id, doctorId: input.doctorId, patientId: input.patientId, date: input.date, time: input.time },
+      description: `${initialStatus === 'PENDING' ? 'Requested' : 'Booked'} appointment ${appointmentCode}`,
+      metadata: { appointmentId: id, doctorId: input.doctorId, patientId: input.patientId, date: input.date, time: input.time, status: initialStatus },
       ipAddress: meta.ip,
     });
-    return { id, departmentId: Number(doctor.department_id), appointmentCode };
+    return { id, departmentId: Number(doctor.department_id), appointmentCode, patientId: input.patientId, status: initialStatus };
   });
 
-  realtime.publishAppointmentUpdated(appointmentId.departmentId, {
-    appointmentId: appointmentId.id,
-    status: 'BOOKED',
-    date: input.date,
-    time: input.time,
-  });
+  realtime.publishAppointmentUpdated(
+    appointmentId.departmentId,
+    { appointmentId: appointmentId.id, status: appointmentId.status, date: input.date, time: input.time },
+    appointmentId.patientId
+  );
   return getAppointment(appointmentId.id);
+}
+
+export async function approveAppointment(id, actor, meta = {}) {
+  const result = await withTransaction(async (conn) => {
+    const current = await appointmentRepo.lockById(conn, id);
+    if (!current) throw new ApiError(404, 'NOT_FOUND', 'Appointment was not found.');
+    if (current.status !== 'PENDING') {
+      throw ApiError.invalidTransition(`Only PENDING appointments can be approved (current status: ${current.status}).`);
+    }
+    const { now } = await sequenceRepo.currentDate(conn);
+    await appointmentRepo.update(conn, id, { status: 'BOOKED', approvedBy: actor.id, approvedAt: now });
+    await auditService.record(conn, {
+      userId: actor.id,
+      action: 'APPOINTMENT_APPROVED',
+      entityType: 'APPOINTMENT',
+      entityId: current.appointment_code,
+      description: `Approved appointment ${current.appointment_code}`,
+      metadata: { appointmentId: id },
+      ipAddress: meta.ip,
+    });
+    const doctor = await doctorRepo.findById(current.doctor_id);
+    return { departmentId: doctor ? Number(doctor.department_id) : null, patientId: Number(current.patient_id), date: current.appointment_date, time: String(current.appointment_time).slice(0, 5), code: current.appointment_code };
+  });
+  realtime.publishAppointmentUpdated(result.departmentId, { appointmentId: id, status: 'BOOKED', date: result.date, time: result.time }, result.patientId);
+  return getAppointment(id);
 }
 
 export async function rescheduleAppointment(id, input, actor, meta = {}) {
   const result = await withTransaction(async (conn) => {
     const current = await appointmentRepo.lockById(conn, id);
     if (!current) throw new ApiError(404, 'NOT_FOUND', 'Appointment was not found.');
-    if (current.status !== 'BOOKED') {
-      throw ApiError.invalidTransition(`Only BOOKED appointments can be rescheduled (current status: ${current.status}).`);
+    if (!['PENDING', 'BOOKED'].includes(current.status)) {
+      throw ApiError.invalidTransition(`Only PENDING or BOOKED appointments can be rescheduled (current status: ${current.status}).`);
     }
     const doctor = await doctorRepo.lockById(conn, current.doctor_id);
     if (!doctor) throw new ApiError(404, 'NOT_FOUND', 'Doctor was not found.');
@@ -184,8 +210,8 @@ export async function cancelAppointment(id, input, actor, meta = {}) {
   const result = await withTransaction(async (conn) => {
     const current = await appointmentRepo.lockById(conn, id);
     if (!current) throw new ApiError(404, 'NOT_FOUND', 'Appointment was not found.');
-    if (!['BOOKED', 'CHECKED_IN'].includes(current.status)) {
-      throw ApiError.invalidTransition(`Only BOOKED or CHECKED_IN appointments can be cancelled (current status: ${current.status}).`);
+    if (!['PENDING', 'BOOKED', 'CHECKED_IN'].includes(current.status)) {
+      throw ApiError.invalidTransition(`Only PENDING, BOOKED or CHECKED_IN appointments can be cancelled (current status: ${current.status}).`);
     }
     if (current.status === 'CHECKED_IN') {
       const visit = await visitRepo.findByAppointmentId(conn, id);

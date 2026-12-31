@@ -1,21 +1,20 @@
 #!/usr/bin/env node
 // ----------------------------------------------------------------------------
-// MediQueue - demonstration seed script
+// MediQueue - two-role demonstration seed script (ADMIN & PATIENT only)
 // ----------------------------------------------------------------------------
 // ACADEMIC PROTOTYPE: every person, phone number, email, diagnosis and event
 // below is FICTIONAL and generated for classroom demonstration only.
 //
-// - Passwords are hashed with bcrypt before they reach the database. No
-//   plaintext password is stored anywhere.
-// - The script is re-runnable: it clears the demo tables, then re-inserts a
-//   consistent data set inside one transaction.
-// - Dates are relative to the day the script runs, so the live queue always
-//   looks "current".
+// - Exactly two authentication roles: ADMIN and PATIENT.
+// - Doctors are independent database entities (no login accounts; user_id = NULL).
+// - Passwords are hashed with bcrypt before they reach the database.
+// - Re-runnable: clears demo tables, then re-inserts a consistent data set
+//   inside one transaction.
 //
 // Usage: npm run db:seed          (optional: SEED_DEMO_PASSWORD=... in .env)
 // ----------------------------------------------------------------------------
 import bcrypt from 'bcryptjs';
-import { dbConfig, createAppConnection, describeTarget, explainError } from './lib.js';
+import { createAppConnection, describeTarget, explainError } from './lib.js';
 
 if (process.env.NODE_ENV === 'production') {
   console.error('[db:seed] Refusing to seed demo data when NODE_ENV=production.');
@@ -24,19 +23,6 @@ if (process.env.NODE_ENV === 'production') {
 
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || 'MediQueue@123';
 
-// Use a strong, unique password for the first production-style run that creates
-// its own staff. The default literal here is only for the academic seed.
-const DEMO_PASSWORD_IS_DEFAULT = DEMO_PASSWORD === 'MediQueue@123';
-if (process.env.NODE_ENV !== 'development' && DEMO_PASSWORD_IS_DEFAULT) {
-  console.error(
-    '[db:seed] SEED_DEMO_PASSWORD still uses the academic default. Set it to a unique',
-    'value before you treat this database as anything other than a demo instance.'
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Small deterministic helpers
-// ---------------------------------------------------------------------------
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const compactDate = (dateStr) => dateStr.replaceAll('-', '');
@@ -56,7 +42,6 @@ const addDays = (d, n) => {
 };
 const addMinutes = (d, n) => new Date(d.getTime() + n * 60000);
 const isoDow = (d) => (d.getDay() === 0 ? 7 : d.getDay());
-const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
 const NOW = new Date();
 const TODAY = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
@@ -82,21 +67,19 @@ function nextWeekdays(count, fromDate) {
 }
 
 // ---------------------------------------------------------------------------
-// Fictional master data definitions
+// Master data (EXACTLY 2 ROLES: ADMIN & PATIENT)
 // ---------------------------------------------------------------------------
 const ROLES = [
-  ['ADMIN', 'System administration, staff accounts, settings and audit review'],
-  ['RECEPTIONIST', 'Patient registration, appointments, check-in and token generation'],
-  ['DOCTOR', 'Consultations, clinical notes and clinician-assigned priorities'],
-  ['NURSE', 'Clinical staff: priority assessment and queue support under supervision'],
+  ['ADMIN', 'Hospital administrator with full operational management access'],
+  ['PATIENT', 'Patient self-service portal (own appointments, tokens, queue tracking and released records)'],
 ];
 
 const PRIORITY_LEVELS = [
-  [1, 'Routine', '#6c757d', 'Routine visit. No stated urgency. Academic demo level.', 120],
-  [2, 'Low', '#0d6efd', 'Mild concern. Can safely wait longer. Academic demo level.', 60],
-  [3, 'Moderate', '#ffc107', 'Needs attention within the current session. Academic demo level.', 30],
-  [4, 'High', '#fd7e14', 'Should be seen soon. Academic demo level.', 15],
-  [5, 'Critical', '#dc3545', 'Immediate attention. Academic demo level (NOT a triage protocol).', 0],
+  [1, 'Routine', '#64748b', 'Routine visit. No stated urgency. Academic demo level.', 120],
+  [2, 'Low', '#0d7a71', 'Mild concern. Can safely wait longer. Academic demo level.', 60],
+  [3, 'Moderate', '#d97706', 'Needs attention within the current session. Academic demo level.', 30],
+  [4, 'High', '#ea580c', 'Should be seen soon. Academic demo level.', 15],
+  [5, 'Critical', '#dc2626', 'Immediate attention. Academic demo level (NOT a triage protocol).', 0],
 ];
 
 const DEPARTMENTS = [
@@ -108,6 +91,7 @@ const DEPARTMENTS = [
   { code: 'EMER', name: 'Emergency', description: 'Emergency and trauma care (24x7)', location: 'Ground Floor, Emergency Wing' },
 ];
 
+// Independent doctor entities (no user accounts / logins).
 const DOCTORS = [
   { name: 'Dr. Arjun Mehta', dept: 0, specialization: 'Interventional Cardiology', room: 'A-201' },
   { name: 'Dr. Divya Raghavan', dept: 0, specialization: 'Cardiac Electrophysiology', room: 'A-203' },
@@ -123,19 +107,12 @@ const DOCTORS = [
   { name: 'Dr. Lakshmi Menon', dept: 5, specialization: 'Trauma Care', room: 'ER-03' },
 ];
 
-const STAFF = {
-  admin: { name: 'Meera Krishnan', email: 'admin@mediqueue.test', phone: '+91-90000-10001' },
-  receptionists: [
-    { name: 'Anita Sharma', email: 'reception1@mediqueue.test', phone: '+91-90000-10002' },
-    { name: 'Rahul Verma', email: 'reception2@mediqueue.test', phone: '+91-90000-10003' },
-  ],
-  nurses: [
-    { name: 'Kavya Nair', email: 'nurse1@mediqueue.test', phone: '+91-90000-10004' },
-    { name: 'Fatima Sheikh', email: 'nurse2@mediqueue.test', phone: '+91-90000-10005' },
-  ],
+const ADMIN_ACCOUNT = {
+  name: 'Meera Krishnan',
+  email: 'admin@mediqueue.test',
+  phone: '+91-90000-10001',
 };
 
-// 30 fictional patients. [fullName, gender, dob, bloodGroup]
 const PATIENTS = [
   ['Aarav Sharma', 'MALE', '1987-04-12', 'O+'],
   ['Diya Nair', 'FEMALE', '1992-09-25', 'A+'],
@@ -179,20 +156,17 @@ const COMPLAINTS = {
 };
 
 const RECORD_TEMPLATES = {
-  0: { diagnosis: 'Stable angina (fictional demo diagnosis)', note: 'ECG shows no acute changes. Advised cardiac diet, daily walking and review in two weeks (fictional demo note).', rx: 'Tablet Demo-Aspirin 75 mg once daily after food; Tablet Demo-Statin 10 mg at night (fictional)' },
-  1: { diagnosis: 'Acute viral fever (fictional demo diagnosis)', note: 'Vitals stable. Advised hydration, rest and paracetamol for fever (fictional demo note).', rx: 'Tablet Demo-Paracetamol 650 mg every 6 hours as needed; ORS sachets (fictional)' },
-  2: { diagnosis: 'Soft tissue strain of the knee (fictional demo diagnosis)', note: 'No fracture on X-ray. Advised ice packs, rest and physiotherapy (fictional demo note).', rx: 'Tablet Demo-Ibuprofen 400 mg twice daily after food for 5 days (fictional)' },
-  3: { diagnosis: 'Upper respiratory tract infection (fictional demo diagnosis)', note: 'Child is playful and hydrated. Parents advised on warning signs and follow-up (fictional demo note).', rx: 'Syrup Demo-Cetirizine 5 ml at night for 5 days (fictional)' },
-  4: { diagnosis: 'Tension-type headache (fictional demo diagnosis)', note: 'Neurological examination normal. Advised sleep hygiene and stress reduction (fictional demo note).', rx: 'Tablet Demo-Paracetamol 500 mg as needed, maximum 3 per day (fictional)' },
-  5: { diagnosis: 'Minor soft tissue injury (fictional demo diagnosis)', note: 'Wound cleaned and dressed. Tetanus prophylaxis reviewed. Advised dressing review in 3 days (fictional demo note).', rx: 'Tablet Demo-Paracetamol 500 mg as needed; topical antiseptic (fictional)' },
+  0: { diagnosis: 'Stable angina (fictional demo)', note: 'ECG shows no acute changes. Advised cardiac diet and review in two weeks (fictional).', rx: 'Tablet Demo-Aspirin 75 mg once daily; Tablet Demo-Statin 10 mg at night (fictional)' },
+  1: { diagnosis: 'Acute viral fever (fictional demo)', note: 'Vitals stable. Advised hydration, rest and paracetamol (fictional).', rx: 'Tablet Demo-Paracetamol 650 mg every 6h as needed (fictional)' },
+  2: { diagnosis: 'Soft tissue knee strain (fictional demo)', note: 'No fracture on X-ray. Advised ice packs and physiotherapy (fictional).', rx: 'Tablet Demo-Ibuprofen 400 mg twice daily for 5 days (fictional)' },
+  3: { diagnosis: 'Upper respiratory tract infection (fictional demo)', note: 'Hydrated. Parents advised on follow-up signs (fictional).', rx: 'Syrup Demo-Cetirizine 5 ml at night for 5 days (fictional)' },
+  4: { diagnosis: 'Tension-type headache (fictional demo)', note: 'Neurological exam normal. Advised sleep hygiene (fictional).', rx: 'Tablet Demo-Paracetamol 500 mg as needed (fictional)' },
+  5: { diagnosis: 'Minor soft tissue injury (fictional demo)', note: 'Wound cleaned and dressed. Review in 3 days (fictional).', rx: 'Topical antiseptic; Demo-Paracetamol 500 mg as needed (fictional)' },
 };
 
-// ---------------------------------------------------------------------------
-// Seed
-// ---------------------------------------------------------------------------
 async function seed() {
   console.log(`[db:seed] Target: ${describeTarget()}`);
-  console.log('[db:seed] Seeding FICTIONAL demonstration data (academic prototype).');
+  console.log('[db:seed] Seeding two-role (ADMIN & PATIENT) FICTIONAL demonstration data.');
   const conn = await createAppConnection();
 
   const q = async (sql, params = []) => {
@@ -202,10 +176,9 @@ async function seed() {
   const insert = async (sql, params = []) => (await q(sql, params)).insertId;
 
   try {
-    // ---- 1. Clear demo tables (keep schema_migrations) ----
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     for (const table of [
-      'audit_logs', 'notifications', 'medical_records', 'priority_change_history',
+      'sessions', 'audit_logs', 'notifications', 'medical_records', 'priority_change_history',
       'queue_entries', 'visits', 'appointments', 'doctor_schedules', 'doctors',
       'patients', 'users', 'app_settings', 'sequence_counters', 'departments',
       'priority_levels', 'roles',
@@ -216,33 +189,28 @@ async function seed() {
 
     await conn.beginTransaction();
 
-    // ---- 2. Reference data ----
+    // 1. Reference data
     const roleIds = {};
     for (const [name, description] of ROLES) {
       roleIds[name] = await insert('INSERT INTO roles (name, description) VALUES (?, ?)', [name, description]);
     }
-
     for (const [level, name, color, description, target] of PRIORITY_LEVELS) {
       await q(
         'INSERT INTO priority_levels (level, name, color, description, target_wait_minutes) VALUES (?, ?, ?, ?, ?)',
         [level, name, color, description, target]
       );
     }
-
     const deptIds = [];
     for (const d of DEPARTMENTS) {
-      deptIds.push(
-        await insert(
-          'INSERT INTO departments (code, name, description, location, is_active) VALUES (?, ?, ?, ?, 1)',
-          [d.code, d.name, d.description, d.location]
-        )
-      );
+      deptIds.push(await insert(
+        'INSERT INTO departments (code, name, description, location, is_active) VALUES (?, ?, ?, ?, 1)',
+        [d.code, d.name, d.description, d.location]
+      ));
     }
 
-    // ---- 3. Staff users (bcrypt hashes only) ----
+    // 2. Administrator user account (no doctor/receptionist/nurse logins)
     const passwordHash = bcrypt.hashSync(DEMO_PASSWORD, 10);
     const createdBase = dt(addDays(NOW, -30));
-
     const addUser = async (role, fullName, email, phone = null) =>
       insert(
         `INSERT INTO users (role_id, full_name, email, password_hash, phone, is_active, created_at, updated_at)
@@ -250,29 +218,20 @@ async function seed() {
         [roleIds[role], fullName, email, passwordHash, phone, createdBase, createdBase]
       );
 
-    const adminId = await addUser('ADMIN', STAFF.admin.name, STAFF.admin.email, STAFF.admin.phone);
-    const receptionIds = [];
-    for (const r of STAFF.receptionists) receptionIds.push(await addUser('RECEPTIONIST', r.name, r.email, r.phone));
-    const nurseIds = [];
-    for (const n of STAFF.nurses) nurseIds.push(await addUser('NURSE', n.name, n.email, n.phone));
+    const adminId = await addUser('ADMIN', ADMIN_ACCOUNT.name, ADMIN_ACCOUNT.email, ADMIN_ACCOUNT.phone);
 
-    const doctorUserIds = [];
+    // 3. Independent doctor entities (user_id = NULL)
     const doctorIds = [];
     for (let i = 0; i < DOCTORS.length; i++) {
       const d = DOCTORS[i];
-      const email = d.name.replace(/^Dr\.\s*/, '').toLowerCase().replace(/\s+/g, '.') + '@mediqueue.test';
-      const userId = await addUser('DOCTOR', d.name, email, `+91-90000-${20001 + i}`);
-      doctorUserIds.push(userId);
-      doctorIds.push(
-        await insert(
-          `INSERT INTO doctors (user_id, department_id, specialization, license_number, room_number, is_available, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
-          [userId, deptIds[d.dept], d.specialization, `MQ-LIC-${pad(1001 + i, 4)}`, d.room, createdBase, createdBase]
-        )
-      );
+      const email = `${d.name.replace(/^Dr\.\s*/, '').toLowerCase().replace(/\s+/g, '.')}@mediqueue.example`;
+      doctorIds.push(await insert(
+        `INSERT INTO doctors (user_id, full_name, email, phone, department_id, specialization, license_number, room_number, is_available, is_active, created_at, updated_at)
+         VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)`,
+        [d.name, email, `+91-90000-${20001 + i}`, deptIds[d.dept], d.specialization, `MQ-LIC-${pad(1001 + i, 4)}`, d.room, createdBase, createdBase]
+      ));
     }
 
-    // Weekly schedules: Mon-Fri 09:00-13:00 for all doctors; Emergency 08:00-20:00 every day.
     for (let i = 0; i < DOCTORS.length; i++) {
       const isEmergency = DOCTORS[i].dept === 5;
       const days = isEmergency ? [1, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5];
@@ -285,33 +244,38 @@ async function seed() {
       }
     }
 
-    // ---- 4. Patients ----
+    // 4. Patients (first 5 patients also get PATIENT login accounts linked via user_id)
     const patientIds = [];
+    const patientUserIds = [];
     for (let i = 0; i < PATIENTS.length; i++) {
       const [fullName, gender, dob, bloodGroup] = PATIENTS[i];
-      const contact = PATIENTS[(i + 7) % PATIENTS.length][0]; // fictional emergency contact (another demo patient)
-      patientIds.push(
-        await insert(
-          `INSERT INTO patients
-             (patient_code, full_name, date_of_birth, gender, phone, email, address, blood_group,
-              emergency_contact_name, emergency_contact_phone, created_by, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [
-            `PT-${pad(i + 1, 6)}`, fullName, dob, gender,
-            `+91-90000-${10001 + i}`, `patient${pad(i + 1)}@example.test`,
-            `House ${10 + i}, Rose Garden Layout, Bengaluru 5600${pad(10 + i)} (fictional address)`,
-            bloodGroup, contact, `+91-90000-${10001 + ((i + 7) % PATIENTS.length)}`,
-            receptionIds[0], createdBase, createdBase,
-          ]
-        )
-      );
+      const email = `patient${pad(i + 1)}@example.test`;
+      const phone = `+91-90000-${10001 + i}`;
+      let linkedUserId = null;
+      if (i < 5) {
+        linkedUserId = await addUser('PATIENT', fullName, email, phone);
+      }
+      patientUserIds.push(linkedUserId);
+      const contact = PATIENTS[(i + 7) % PATIENTS.length][0];
+      patientIds.push(await insert(
+        `INSERT INTO patients
+           (user_id, patient_code, full_name, date_of_birth, gender, phone, email, address, blood_group,
+            emergency_contact_name, emergency_contact_phone, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          linkedUserId, `PT-${pad(i + 1, 6)}`, fullName, dob, gender, phone, email,
+          `House ${10 + i}, Wellness Avenue, Demo City (fictional address)`,
+          bloodGroup, contact, `+91-90000-${10001 + ((i + 7) % PATIENTS.length)}`,
+          adminId, createdBase, createdBase,
+        ]
+      ));
     }
 
-    // ---- 5. Workflow state shared by appointments / visits / queue ----
+    // 5. Appointments, Visits, Queue Entries & Records
     let appointmentSeq = 0;
     const visitDayCounter = new Map();
-    const tokenSeq = new Map(); // `${deptIdx}|${dateStr}` -> last token number
-    const slotCursor = new Map(); // `${doctorIdx}|${dateStr}` -> next slot offset
+    const tokenSeq = new Map();
+    const slotCursor = new Map();
     let arrivalSeq = 0;
     let recordSeq = 0;
 
@@ -319,22 +283,23 @@ async function seed() {
       const key = `${doctorIdx}|${dateStr}`;
       const offset = slotCursor.get(key) ?? 0;
       const minutes = 9 * 60 + offset;
-      if (minutes > 12 * 60 + 45) throw new Error(`Slot overflow for doctor ${doctorIdx} on ${dateStr}`);
       slotCursor.set(key, offset + stepMin);
       return `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}:00`;
     };
 
     const addAppointment = async (o) => {
       appointmentSeq += 1;
-      const code = `APT-${pad(appointmentSeq, 6)}`;
       return insert(
         `INSERT INTO appointments
            (appointment_code, patient_id, doctor_id, appointment_date, appointment_time, duration_minutes, reason,
-            status, booked_by, checked_in_at, cancelled_by, cancelled_at, cancellation_reason, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            status, booked_by, approved_by, approved_at, checked_in_at, cancelled_by, cancelled_at, cancellation_reason, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          code, patientIds[o.patientIdx], doctorIds[o.doctorIdx], o.dateStr, o.time, o.duration ?? 15, o.reason,
-          o.status, o.bookedBy, o.checkedInAt ? dt(o.checkedInAt) : null,
+          `APT-${pad(appointmentSeq, 6)}`, patientIds[o.patientIdx], doctorIds[o.doctorIdx], o.dateStr, o.time,
+          o.duration ?? 15, o.reason, o.status, o.bookedBy ?? adminId,
+          o.status === 'BOOKED' || o.status === 'CHECKED_IN' || o.status === 'COMPLETED' ? adminId : null,
+          o.status === 'BOOKED' || o.status === 'CHECKED_IN' || o.status === 'COMPLETED' ? dt(o.createdAt) : null,
+          o.checkedInAt ? dt(o.checkedInAt) : null,
           o.cancelledBy ?? null, o.cancelledAt ? dt(o.cancelledAt) : null, o.cancelReason ?? null,
           dt(o.createdAt), dt(o.updatedAt ?? o.createdAt),
         ]
@@ -344,24 +309,31 @@ async function seed() {
     const addVisit = async (o) => {
       const n = (visitDayCounter.get(o.dateStr) ?? 0) + 1;
       visitDayCounter.set(o.dateStr, n);
-      const code = `VIS-${compactDate(o.dateStr)}-${pad(n, 3)}`;
       return insert(
         `INSERT INTO visits (visit_code, patient_id, appointment_id, visit_date, chief_complaint, status, created_by, created_at, updated_at, closed_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
-          code, patientIds[o.patientIdx], o.appointmentId ?? null, o.dateStr, o.chiefComplaint, o.status,
-          o.createdBy, dt(o.createdAt), dt(o.closedAt ?? o.createdAt), o.closedAt ? dt(o.closedAt) : null,
+          `VIS-${compactDate(o.dateStr)}-${pad(n, 3)}`, patientIds[o.patientIdx], o.appointmentId ?? null,
+          o.dateStr, o.chiefComplaint, o.status, adminId, dt(o.createdAt), dt(o.closedAt ?? o.createdAt),
+          o.closedAt ? dt(o.closedAt) : null,
         ]
       );
     };
+
+    const insertHistory = (entryId, prev, next, type, reason, when, isDemo = 0, authorizer = null) =>
+      insert(
+        `INSERT INTO priority_change_history
+           (queue_entry_id, previous_priority, new_priority, change_type, reason, clinical_authorizer, is_demo_scenario, changed_by, changed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [entryId, prev, next, type, reason, authorizer, isDemo, adminId, dt(when)]
+      );
 
     const addQueueEntry = async (o) => {
       const key = `${o.deptIdx}|${o.dateStr}`;
       const tokenNo = (tokenSeq.get(key) ?? 0) + 1;
       tokenSeq.set(key, tokenNo);
       arrivalSeq += 1;
-      const deptCode = DEPARTMENTS[o.deptIdx].code;
-      const tokenId = `${deptCode}-${compactDate(o.dateStr)}-${pad(tokenNo, 3)}`;
+      const tokenId = `${DEPARTMENTS[o.deptIdx].code}-${compactDate(o.dateStr)}-${pad(tokenNo, 3)}`;
       const entryId = await insert(
         `INSERT INTO queue_entries
            (token_id, token_number, token_date, visit_id, department_id, priority_level, arrival_sequence, status,
@@ -372,75 +344,49 @@ async function seed() {
           tokenId, tokenNo, o.dateStr, o.visitId, deptIds[o.deptIdx], o.priority, arrivalSeq, o.status,
           dt(o.checkIn), o.called ? dt(o.called) : null, o.consultStart ? dt(o.consultStart) : null,
           o.completion ? dt(o.completion) : null, o.doctorIdx != null ? doctorIds[o.doctorIdx] : null,
-          o.priorityReason, o.prioritySetBy, o.createdBy, dt(o.completion ?? o.called ?? o.checkIn),
+          o.priorityReason, adminId, adminId, dt(o.completion ?? o.called ?? o.checkIn),
         ]
       );
-      // Priority audit trail: initial assignment, then optional escalation / de-escalation.
       const initialPriority = o.initialPriority ?? 1;
-      await insertHistory(entryId, null, initialPriority, 'INITIAL_ASSIGNMENT', o.initialReason, o.initialBy, addMinutes(o.checkIn, 2));
+      await insertHistory(entryId, null, initialPriority, 'INITIAL_ASSIGNMENT', 'Routine check-in (fictional demo)', addMinutes(o.checkIn, 1), 1, 'Demo Triage Desk');
       if (o.priority !== initialPriority) {
         await insertHistory(
           entryId, initialPriority, o.priority,
           o.priority > initialPriority ? 'ESCALATION' : 'DE-ESCALATION',
-          o.priorityReason, o.prioritySetBy, o.escalatedAt ?? addMinutes(o.checkIn, 6)
+          o.priorityReason, addMinutes(o.checkIn, 5), 1, 'Demo Attending Clinician'
         );
       }
       return { entryId, tokenId, tokenNo };
     };
 
-    const insertHistory = (entryId, prev, next, type, reason, by, when) =>
-      insert(
-        `INSERT INTO priority_change_history (queue_entry_id, previous_priority, new_priority, change_type, reason, changed_by, changed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [entryId, prev, next, type, reason, by, dt(when)]
-      );
-
-    const addRecordsForVisit = async (visitId, deptIdx, patientIdx, doctorIdx, when) => {
+    const addRecordsForVisit = async (visitId, deptIdx, doctorIdx, when, release = true) => {
       recordSeq += 1;
       const t = RECORD_TEMPLATES[deptIdx];
-      const doctorUserId = doctorUserIds[doctorIdx];
-      const base = { systolic: 108 + (recordSeq % 6) * 4, diastolic: 68 + (recordSeq % 5) * 3, temp: 36.4 + (recordSeq % 5) * 0.2, pulse: 68 + (recordSeq % 7) * 4 };
       await q(
-        `INSERT INTO medical_records (visit_id, doctor_id, record_type, title, content, blood_pressure, temperature_c, pulse_bpm, weight_kg, height_cm, created_by, created_at, updated_at)
-         VALUES (?, ?, 'VITALS', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO medical_records
+           (visit_id, doctor_id, record_type, title, content, blood_pressure, temperature_c, pulse_bpm, weight_kg, height_cm,
+            is_released, released_at, released_by, clinical_authorizer, is_clinical_locked, created_by, created_at, updated_at)
+         VALUES (?, ?, 'CONSULTATION_NOTE', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
         [
-          visitId, doctorIds[doctorIdx], 'Vitals at consultation (fictional demo)',
-          'Vitals recorded by the attending clinician. All values are fictional demonstration data.',
-          `${base.systolic}/${base.diastolic} mmHg`, base.temp.toFixed(1), base.pulse,
-          (52 + (recordSeq % 8) * 5.5).toFixed(2), (150 + (recordSeq % 7) * 4.5).toFixed(2),
-          doctorUserId, dt(when), dt(when),
-        ]
-      );
-      await q(
-        `INSERT INTO medical_records (visit_id, doctor_id, record_type, title, content, created_by, created_at, updated_at)
-         VALUES (?, ?, 'CONSULTATION_NOTE', ?, ?, ?, ?, ?)`,
-        [
-          visitId, doctorIds[doctorIdx], 'Consultation note (fictional demo)',
-          `Diagnosis: ${t.diagnosis}. ${t.note}`,
-          doctorUserId, dt(addMinutes(when, 4)), dt(addMinutes(when, 4)),
-        ]
-      );
-      await q(
-        `INSERT INTO medical_records (visit_id, doctor_id, record_type, title, content, created_by, created_at, updated_at)
-         VALUES (?, ?, 'PRESCRIPTION', ?, ?, ?, ?, ?)`,
-        [
-          visitId, doctorIds[doctorIdx], 'Prescription (fictional demo)',
-          `${t.rx}. Fictional demonstration prescription - not medical advice.`,
-          doctorUserId, dt(addMinutes(when, 6)), dt(addMinutes(when, 6)),
+          visitId, doctorIds[doctorIdx], 'Consultation summary (fictional demo)',
+          `Diagnosis: ${t.diagnosis}. ${t.note} Rx: ${t.rx}`,
+          `${112 + (recordSeq % 5) * 4}/${72 + (recordSeq % 4) * 3} mmHg`,
+          (36.5 + (recordSeq % 4) * 0.2).toFixed(1), 70 + (recordSeq % 6) * 3,
+          (58 + (recordSeq % 6) * 4.5).toFixed(2), (160 + (recordSeq % 5) * 3.5).toFixed(2),
+          release ? 1 : 0, release ? dt(addMinutes(when, 10)) : null, release ? adminId : null,
+          'Demo Attending Clinician', adminId, dt(when), dt(when),
         ]
       );
     };
 
-    const COMPLETED_REASON = 'Routine visit at check-in (fictional demo)';
-
-    // ---- 6. Historical consultations (last 7 weekdays) ----
+    // 6. Historical consultations (last 7 weekdays)
     const pastDays = lastWeekdays(7, TODAY);
-    let histDoctorCursor = 0;
+    let cursor = 0;
     for (let d = 0; d < pastDays.length; d++) {
       const dateStr = ymd(pastDays[d]);
       for (let k = 0; k < 3; k++) {
-        const doctorIdx = (histDoctorCursor + k * 2) % DOCTORS.length;
-        histDoctorCursor += 1;
+        const doctorIdx = (cursor + k * 2) % DOCTORS.length;
+        cursor += 1;
         const deptIdx = DOCTORS[doctorIdx].dept;
         const patientIdx = (d * 3 + k) % PATIENTS.length;
         const time = nextSlot(doctorIdx, dateStr);
@@ -448,347 +394,142 @@ async function seed() {
         const reason = COMPLAINTS[deptIdx][(d + k) % COMPLAINTS[deptIdx].length];
         const apptId = await addAppointment({
           patientIdx, doctorIdx, dateStr, time, status: 'COMPLETED', reason,
-          bookedBy: receptionIds[(d + k) % receptionIds.length],
-          checkedInAt: addMinutes(apptStart, -18),
-          createdAt: addMinutes(apptStart, -60 * 24 * 2),
-          updatedAt: addMinutes(apptStart, 25),
+          checkedInAt: addMinutes(apptStart, -15), createdAt: addDays(apptStart, -2), updatedAt: addMinutes(apptStart, 20),
         });
         const visitId = await addVisit({
           patientIdx, appointmentId: apptId, dateStr, chiefComplaint: reason, status: 'CLOSED',
-          createdBy: receptionIds[0], createdAt: addMinutes(apptStart, -18), closedAt: addMinutes(apptStart, 25),
+          createdAt: addMinutes(apptStart, -15), closedAt: addMinutes(apptStart, 25),
         });
-        const priority = 1 + ((d + k) % 3); // Routine, Low, Moderate
+        const prio = 1 + ((d + k) % 3);
         await addQueueEntry({
-          visitId, deptIdx, dateStr, priority,
-          status: 'COMPLETED',
-          checkIn: addMinutes(apptStart, -18),
-          called: addMinutes(apptStart, -4),
-          consultStart: addMinutes(apptStart, 0),
-          completion: addMinutes(apptStart, 12 + (k % 3) * 3),
-          doctorIdx,
-          initialPriority: priority,
-          initialReason: COMPLETED_REASON, initialBy: receptionIds[0],
-          priorityReason: COMPLETED_REASON, prioritySetBy: receptionIds[0],
-          createdBy: receptionIds[0],
+          visitId, deptIdx, dateStr, priority: prio, status: 'COMPLETED',
+          checkIn: addMinutes(apptStart, -15), called: addMinutes(apptStart, -3),
+          consultStart: apptStart, completion: addMinutes(apptStart, 14),
+          doctorIdx, initialPriority: prio, priorityReason: 'Routine demo consultation',
         });
-        await addRecordsForVisit(visitId, deptIdx, patientIdx, doctorIdx, addMinutes(apptStart, 2));
-      }
-
-      // Two historical walk-in consultations per day
-      for (let w = 0; w < 2; w++) {
-        const deptIdx = (d + w * 2) % DEPARTMENTS.length;
-        const doctorIdx = DOCTORS.findIndex((doc) => doc.dept === deptIdx);
-        const patientIdx = (10 + d * 2 + w) % PATIENTS.length;
-        const checkIn = at(dateStr, '10:30', w * 35);
-        const reason = COMPLAINTS[deptIdx][(d + w + 1) % COMPLAINTS[deptIdx].length];
-        const visitId = await addVisit({
-          patientIdx, dateStr, chiefComplaint: reason, status: 'CLOSED',
-          createdBy: receptionIds[1], createdAt: checkIn, closedAt: addMinutes(checkIn, 55),
-        });
-        const initial = w === 0 ? 2 : 1;
-        const escalated = w === 0 && d % 2 === 0;
-        const finalPriority = escalated ? 4 : initial;
-        const escReason = `${COMPLAINTS[deptIdx][0].replace(' (fictional)', '')} - reviewed by clinical staff (fictional demo)`;
-        await addQueueEntry({
-          visitId, deptIdx, dateStr, priority: finalPriority,
-          status: 'COMPLETED',
-          checkIn, called: addMinutes(checkIn, 14), consultStart: addMinutes(checkIn, 17),
-          completion: addMinutes(checkIn, 40), doctorIdx,
-          initialPriority: initial, initialReason: 'Walk-in check-in (fictional demo)', initialBy: receptionIds[1],
-          priorityReason: escalated ? escReason : 'Walk-in check-in (fictional demo)',
-          prioritySetBy: escalated ? nurseIds[d % nurseIds.length] : receptionIds[1],
-          escalatedAt: addMinutes(checkIn, 6), createdBy: receptionIds[1],
-        });
-        await addRecordsForVisit(visitId, deptIdx, patientIdx, doctorIdx, addMinutes(checkIn, 20));
+        await addRecordsForVisit(visitId, deptIdx, doctorIdx, addMinutes(apptStart, 5), patientIdx < 5 || (d + k) % 2 === 0);
       }
     }
 
-    // ---- 7. Cancelled and no-show historical appointments ----
-    for (let c = 0; c < 4; c++) {
-      const dateStr = ymd(pastDays[1 + c]);
-      const doctorIdx = c % DOCTORS.length;
-      const time = nextSlot(doctorIdx, dateStr);
-      const created = at(dateStr, '09:00', -60 * 24);
+    // 7. Today's appointments (pending + booked + checked in)
+    await addAppointment({
+      patientIdx: 0, doctorIdx: 0, dateStr: TODAY_STR, time: nextSlot(0, TODAY_STR),
+      status: 'CHECKED_IN', reason: 'Chest discomfort review (fictional)', checkedInAt: at(TODAY_STR, '08:40'), createdAt: addDays(NOW, -1),
+    });
+    await addAppointment({
+      patientIdx: 1, doctorIdx: 2, dateStr: TODAY_STR, time: nextSlot(2, TODAY_STR),
+      status: 'PENDING', reason: 'Routine follow-up request (fictional)', bookedBy: patientUserIds[1], createdAt: addMinutes(NOW, -30),
+    });
+    for (let b = 0; b < 4; b++) {
+      const doctorIdx = [1, 3, 4, 6][b];
       await addAppointment({
-        patientIdx: 20 + c, doctorIdx, dateStr, time, status: 'CANCELLED',
-        reason: 'Follow-up consultation (fictional)', bookedBy: receptionIds[0],
-        cancelledBy: receptionIds[c % 2], cancelledAt: addMinutes(created, 300),
-        cancelReason: c % 2 === 0 ? 'Patient requested reschedule (fictional)' : 'Doctor on leave (fictional)',
-        createdAt: created, updatedAt: addMinutes(created, 300),
+        patientIdx: 5 + b, doctorIdx, dateStr: TODAY_STR, time: nextSlot(doctorIdx, TODAY_STR),
+        status: 'BOOKED', reason: COMPLAINTS[DOCTORS[doctorIdx].dept][b % 4], createdAt: addDays(NOW, -1),
       });
     }
-    for (let n = 0; n < 2; n++) {
-      const dateStr = ymd(pastDays[3 + n]);
-      const doctorIdx = (5 + n * 2) % DOCTORS.length;
-      const time = nextSlot(doctorIdx, dateStr);
-      const created = at(dateStr, '09:00', -60 * 24);
-      await addAppointment({
-        patientIdx: 24 + n, doctorIdx, dateStr, time, status: 'NO_SHOW',
-        reason: 'Review consultation (fictional)', bookedBy: receptionIds[1],
-        createdAt: created, updatedAt: addMinutes(at(dateStr, time.slice(0, 5)), 30),
-      });
-    }
-
-    // ---- 8. Today's appointments ----
-    // 8a. Four CHECKED_IN appointments linked to today's active visits (see section 9).
-    const checkedInAppointments = [
-      { patientIdx: 0, doctorIdx: 0, checkIn: at(TODAY_STR, '08:40'), reason: 'Chest discomfort (fictional)' },
-      { patientIdx: 6, doctorIdx: 2, checkIn: at(TODAY_STR, '08:30'), reason: 'Fever and weakness (fictional)' },
-      { patientIdx: 10, doctorIdx: 6, checkIn: at(TODAY_STR, '08:35'), reason: 'Cough and poor feeding (fictional)' },
-      { patientIdx: 19, doctorIdx: 10, checkIn: at(TODAY_STR, '08:45'), reason: 'Minor injury after fall (fictional)' },
-    ];
-    const checkedInAppointmentIds = [];
-    for (const a of checkedInAppointments) {
-      const dateStr = TODAY_STR;
-      const time = nextSlot(a.doctorIdx, dateStr);
-      checkedInAppointmentIds.push(
-        await addAppointment({
-          patientIdx: a.patientIdx, doctorIdx: a.doctorIdx, dateStr, time, status: 'CHECKED_IN',
-          reason: a.reason, bookedBy: receptionIds[0], checkedInAt: a.checkIn,
-          createdAt: addDays(a.checkIn, -1), updatedAt: a.checkIn,
-        })
-      );
-    }
-
-    // 8b. Six BOOKED appointments later today.
-    for (let b = 0; b < 6; b++) {
-      const doctorIdx = [1, 3, 4, 5, 7, 8][b];
-      const dateStr = TODAY_STR;
-      const time = nextSlot(doctorIdx, dateStr);
-      await addAppointment({
-        patientIdx: 22 + (b % 8), doctorIdx, dateStr, time, status: 'BOOKED',
-        reason: COMPLAINTS[DOCTORS[doctorIdx].dept][b % 4], bookedBy: receptionIds[b % 2],
-        createdAt: addDays(NOW, -1), updatedAt: addDays(NOW, -1),
-      });
-    }
-
-    // 8c. Two CANCELLED appointments today.
-    for (let c = 0; c < 2; c++) {
-      const doctorIdx = [9, 11][c];
-      const time = nextSlot(doctorIdx, TODAY_STR);
-      const created = addDays(NOW, -2);
-      await addAppointment({
-        patientIdx: 26 + c, doctorIdx, dateStr: TODAY_STR, time, status: 'CANCELLED',
-        reason: 'Consultation (fictional)', bookedBy: receptionIds[0],
-        cancelledBy: receptionIds[1], cancelledAt: addMinutes(created, 90),
-        cancelReason: 'Patient not available (fictional)', createdAt: created, updatedAt: addMinutes(created, 90),
-      });
-    }
-
-    // 8d. Upcoming booked appointments on the next three weekdays.
-    const futureDays = nextWeekdays(3, TODAY);
-    let futureCount = 0;
+    const futureDays = nextWeekdays(2, TODAY);
     for (let f = 0; f < futureDays.length; f++) {
       const dateStr = ymd(futureDays[f]);
-      for (let k = 0; k < 3; k++) {
-        const doctorIdx = (f * 3 + k * 4 + 1) % DOCTORS.length;
-        const time = nextSlot(doctorIdx, dateStr);
+      for (let k = 0; k < 2; k++) {
+        const doctorIdx = (f * 2 + k * 3 + 1) % DOCTORS.length;
         await addAppointment({
-          patientIdx: (f * 3 + k * 5) % PATIENTS.length, doctorIdx, dateStr, time, status: 'BOOKED',
-          reason: COMPLAINTS[DOCTORS[doctorIdx].dept][(f + k) % 4], bookedBy: receptionIds[k % 2],
-          createdAt: addMinutes(NOW, -120), updatedAt: addMinutes(NOW, -120),
+          patientIdx: (f * 2 + k) % 5, doctorIdx, dateStr, time: nextSlot(doctorIdx, dateStr),
+          status: k === 0 ? 'PENDING' : 'BOOKED', reason: COMPLAINTS[DOCTORS[doctorIdx].dept][k],
+          bookedBy: patientUserIds[(f * 2 + k) % 5], createdAt: addMinutes(NOW, -60),
         });
-        futureCount += 1;
       }
     }
 
-    // ---- 9. Today's active queues (the data the C++ Max Heap will schedule) ----
-    // Each entry: patient, doctor, priority (clinician-assigned final level), optional escalation, one of the
-    // active statuses WAITING / CALLED / IN_CONSULTATION. Times are relative to today's demo morning.
+    // 8. Today's active queue entries (real C++ Max Heap input!)
     const activePlan = {
-      0: [ // Cardiology
-        { p: 0, doc: 0, status: 'IN_CONSULTATION', final: 5, initial: 3, checkIn: '08:40', called: '09:02', consult: '09:05', appt: 0,
-          reason: 'ECG ordered for severe chest pain with sweating (fictional demo escalation)' },
-        { p: 1, doc: null, status: 'WAITING', final: 4, initial: 1, checkIn: '08:55',
-          reason: 'Crushing chest discomfort and known angina history (fictional demo escalation)' },
-        { p: 2, doc: null, status: 'WAITING', final: 3, initial: 3, checkIn: '09:00',
-          reason: 'Moderate chest tightness noted at clinical assessment (fictional demo)' },
-        { p: 3, doc: null, status: 'WAITING', final: 1, initial: 1, checkIn: '09:05', reason: 'Default routine priority at reception (fictional demo)' },
-        { p: 4, doc: null, status: 'WAITING', final: 2, initial: 2, checkIn: '09:10', reason: 'Mild breathlessness on exertion (fictional demo)' },
-        { p: 5, doc: null, status: 'WAITING', final: 5, initial: 1, checkIn: '09:20', escalateAt: '09:24',
-          reason: 'Emergency escalation demonstration: suspected acute coronary syndrome (fictional demo)' },
+      0: [
+        { p: 0, doc: 0, status: 'IN_CONSULTATION', final: 5, initial: 3, checkIn: '08:40', called: '09:00', consult: '09:03', reason: 'Severe chest pain demo escalation (fictional)' },
+        { p: 1, doc: null, status: 'WAITING', final: 4, initial: 1, checkIn: '08:55', reason: 'High-priority cardiac demo scenario (fictional)' },
+        { p: 2, doc: null, status: 'WAITING', final: 3, initial: 3, checkIn: '09:00', reason: 'Moderate tightness demo (fictional)' },
+        { p: 3, doc: null, status: 'WAITING', final: 1, initial: 1, checkIn: '09:05', reason: 'Routine visit (fictional)' },
+        { p: 4, doc: null, status: 'WAITING', final: 5, initial: 1, checkIn: '09:15', reason: 'Emergency demo escalation (fictional)' },
       ],
-      1: [ // General Medicine
-        { p: 6, doc: 2, status: 'CALLED', final: 2, initial: 2, checkIn: '08:30', called: '09:15', appt: 1,
-          reason: 'High fever with weakness (fictional demo)' },
-        { p: 7, doc: null, status: 'WAITING', final: 1, initial: 1, checkIn: '08:50', reason: 'Default routine priority at reception (fictional demo)' },
-        { p: 8, doc: null, status: 'WAITING', final: 3, initial: 3, checkIn: '09:00', reason: 'Persistent vomiting with dehydration (fictional demo)' },
-        { p: 9, doc: null, status: 'WAITING', final: 1, initial: 1, checkIn: '09:12', reason: 'Default routine priority at reception (fictional demo)' },
+      1: [
+        { p: 6, doc: 2, status: 'CALLED', final: 2, initial: 2, checkIn: '08:30', called: '09:10', reason: 'High fever demo (fictional)' },
+        { p: 7, doc: null, status: 'WAITING', final: 1, initial: 1, checkIn: '08:50', reason: 'Routine visit (fictional)' },
+        { p: 8, doc: null, status: 'WAITING', final: 3, initial: 3, checkIn: '09:00', reason: 'Dehydration review demo (fictional)' },
       ],
-      2: [ // Orthopedics
-        { p: 10, doc: null, status: 'WAITING', final: 4, initial: 1, checkIn: '09:02',
-          reason: 'Open fracture of right forearm after a fall (fictional demo escalation)' },
-        { p: 11, doc: null, status: 'WAITING', final: 2, initial: 2, checkIn: '09:04', reason: 'Ankle sprain, able to walk (fictional demo)' },
-        { p: 12, doc: null, status: 'WAITING', final: 1, initial: 1, checkIn: '09:08', reason: 'Default routine priority at reception (fictional demo)' },
+      2: [
+        { p: 10, doc: null, status: 'WAITING', final: 4, initial: 1, checkIn: '09:02', reason: 'Forearm injury demo (fictional)' },
+        { p: 11, doc: null, status: 'WAITING', final: 2, initial: 2, checkIn: '09:04', reason: 'Ankle sprain demo (fictional)' },
       ],
-      3: [ // Pediatrics
-        { p: 10, doc: 6, status: 'IN_CONSULTATION', final: 3, initial: 3, checkIn: '08:35', called: '09:00', consult: '09:03', appt: 2,
-          reason: 'Cough and poor feeding assessed by pediatric nurse (fictional demo)' },
-        { p: 19, doc: null, status: 'WAITING', final: 4, initial: 1, checkIn: '08:58',
-          reason: 'Child with breathing difficulty (fictional demo escalation)' },
-        { p: 26, doc: null, status: 'WAITING', final: 1, initial: 1, checkIn: '09:06', reason: 'Default routine priority at reception (fictional demo)' },
-        { p: 21, doc: null, status: 'WAITING', final: 2, initial: 2, checkIn: '09:14', reason: 'Mild rash and itching (fictional demo)' },
+      3: [
+        { p: 12, doc: null, status: 'WAITING', final: 3, initial: 3, checkIn: '09:01', reason: 'Pediatric fever demo (fictional)' },
+        { p: 13, doc: null, status: 'WAITING', final: 1, initial: 1, checkIn: '09:08', reason: 'Routine growth check (fictional)' },
       ],
-      4: [ // Neurology
-        { p: 17, doc: null, status: 'WAITING', final: 4, initial: 4, checkIn: '09:01',
-          reason: 'Sudden weakness on one side - stroke alert pathway (fictional demo)' },
-        { p: 18, doc: null, status: 'WAITING', final: 1, initial: 1, checkIn: '09:07', reason: 'Default routine priority at reception (fictional demo)' },
+      4: [
+        { p: 17, doc: null, status: 'WAITING', final: 4, initial: 4, checkIn: '09:01', reason: 'Neurological alert demo (fictional)' },
       ],
-      5: [ // Emergency
-        { p: 19, doc: 10, status: 'CALLED', final: 5, initial: 1, checkIn: '08:45', called: '09:10', appt: 3,
-          reason: 'Emergency escalation demonstration: trauma after fall, clinician review (fictional demo)' },
-        { p: 20, doc: null, status: 'WAITING', final: 3, initial: 3, checkIn: '08:56', reason: 'Acute abdominal pain (fictional demo)' },
-        { p: 21, doc: null, status: 'WAITING', final: 2, initial: 2, checkIn: '09:03', reason: 'Deep cut on left hand, bleeding controlled (fictional demo)' },
+      5: [
+        { p: 19, doc: 10, status: 'CALLED', final: 5, initial: 1, checkIn: '08:45', called: '09:08', reason: 'Emergency trauma demo (fictional)' },
+        { p: 20, doc: null, status: 'WAITING', final: 3, initial: 3, checkIn: '08:56', reason: 'Acute abdominal pain demo (fictional)' },
       ],
     };
 
-    const todayEntryTimes = new Map(); // tokenNo label -> entry for notifications
     for (let deptIdx = 0; deptIdx < DEPARTMENTS.length; deptIdx++) {
-      const list = activePlan[deptIdx];
-      for (const item of list) {
+      for (const item of activePlan[deptIdx] || []) {
         const checkIn = at(TODAY_STR, item.checkIn);
-        const called = item.called ? at(TODAY_STR, item.called) : null;
-        const consultStart = item.consult ? at(TODAY_STR, item.consult) : null;
-        const isAppointment = item.appt !== undefined;
-        const apptId = isAppointment ? checkedInAppointmentIds[item.appt] : null;
-        const complaint = COMPLAINTS[deptIdx][(deptIdx + (item.p % 4)) % 4];
         const visitId = await addVisit({
-          patientIdx: item.p, appointmentId: apptId, dateStr: TODAY_STR, chiefComplaint: complaint,
-          status: 'OPEN', createdBy: receptionIds[0], createdAt: checkIn,
+          patientIdx: item.p, dateStr: TODAY_STR, chiefComplaint: item.reason,
+          status: 'OPEN', createdAt: checkIn,
         });
-        if (isAppointment) {
-          // keep appointment and visit timestamps aligned with the queue check-in
-          await q('UPDATE appointments SET checked_in_at = ? WHERE id = ?', [dt(checkIn), apptId]);
-        }
-        const clinicianSetter = item.final === item.initial ? nurseIds[item.p % nurseIds.length] : nurseIds[(item.p + 1) % nurseIds.length];
-        const entry = await addQueueEntry({
+        await addQueueEntry({
           visitId, deptIdx, dateStr: TODAY_STR, priority: item.final,
-          status: item.status, checkIn, called, consultStart, completion: null,
-          doctorIdx: item.doc,
-          initialPriority: item.initial, initialReason: 'Default routine priority at reception (fictional demo)',
-          initialBy: (item.final === item.initial && item.initial === 1) ? receptionIds[0] : nurseIds[item.p % nurseIds.length],
-          priorityReason: item.reason, prioritySetBy: item.initial === 1 && item.final === 1 ? receptionIds[0] : clinicianSetter,
-          escalatedAt: item.escalateAt ? at(TODAY_STR, item.escalateAt) : addMinutes(checkIn, 5),
-          createdBy: receptionIds[0],
+          status: item.status, checkIn,
+          called: item.called ? at(TODAY_STR, item.called) : null,
+          consultStart: item.consult ? at(TODAY_STR, item.consult) : null,
+          doctorIdx: item.doc, initialPriority: item.initial, priorityReason: item.reason,
         });
-        todayEntryTimes.set(`${deptIdx}:${item.p}`, { ...entry, checkIn, priority: item.final });
       }
     }
 
-    // ---- 10. Notifications (fictional) ----
-    const notifBase = addMinutes(NOW, -25);
-    const criticalCard = todayEntryTimes.get('0:5');
+    // 9. Notifications & Audit logs
     await q(
-      `INSERT INTO notifications (user_id, role_id, title, message, type, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [null, roleIds.DOCTOR, 'Critical patient waiting in Cardiology',
-        `Token ${criticalCard?.tokenId ?? 'CARD'} was escalated to Critical (level 5, fictional demo). Please review the queue.`,
-        'CRITICAL', '/queue.html?dept=1', 0, dt(addMinutes(notifBase, 2))]
+      `INSERT INTO notifications (user_id, role_id, title, message, type, link, is_read) VALUES (?, NULL, ?, ?, 'INFO', '/patient/live-queue.html', 0)`,
+      [patientUserIds[1], 'Queue token active', 'Your Cardiology token is waiting in the live C++ priority queue (fictional demo).']
     );
     await q(
-      `INSERT INTO notifications (user_id, role_id, title, message, type, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [null, roleIds.RECEPTIONIST, 'Queue update',
-        'New tokens are waiting across 6 departments. Use the live queue board to monitor the display.', 'INFO',
-        '/queue.html', 0, dt(notifBase)]
+      `INSERT INTO notifications (user_id, role_id, title, message, type, link, is_read) VALUES (NULL, ?, ?, ?, 'SUCCESS', '/admin/analytics.html', 0)`,
+      [roleIds.ADMIN, 'Two-role demo database ready', 'Seeded ADMIN + 5 PATIENT logins, 12 detached doctors, 6 departments and 30 fictional patients.']
     );
     await q(
-      `INSERT INTO notifications (user_id, role_id, title, message, type, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [doctorUserIds[0], null, 'Priority assessment needed',
-        'A Routine patient in Cardiology reported worsening chest discomfort (fictional demo).', 'WARNING',
-        '/queue.html?dept=1', 0, dt(addMinutes(notifBase, 1))]
-    );
-    await q(
-      `INSERT INTO notifications (user_id, role_id, title, message, type, link, is_read, read_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [adminId, null, 'Demonstration database ready',
-        'MediQueue seeded fictional demonstration data: 6 departments, 12 doctors and 30 patients.', 'SUCCESS',
-        '/analytics.html', 0, null, dt(addMinutes(notifBase, -10))]
-    );
-    await q(
-      `INSERT INTO notifications (user_id, role_id, title, message, type, link, is_read, read_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [receptionIds[0], null, 'Appointments for today',
-        'Today has booked appointments in the morning and evening sessions (fictional demo).', 'INFO',
-        '/appointments.html', 1, dt(addMinutes(notifBase, 5)), dt(addMinutes(notifBase, -5))]
-    );
-    await q(
-      `INSERT INTO notifications (user_id, role_id, title, message, type, link, is_read, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [nurseIds[0], null, 'Triage desk reminder',
-        'Priority levels are an academic demonstration. Record a reason for every escalation (fictional demo).', 'INFO',
-        '/queue.html', 0, dt(addMinutes(notifBase, 3))]
+      `INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, ip_address)
+       VALUES (?, 'SEED_DATABASE', 'SYSTEM', NULL, 'Seeded two-role ADMIN/PATIENT academic demo database', '127.0.0.1')`,
+      [adminId]
     );
 
-    // ---- 11. Audit log examples (fictional) ----
-    const auditRows = [
-      [null, 'SEED_DATABASE', 'SYSTEM', null, 'Seeded fictional demonstration data', { seed: true }, '127.0.0.1', addMinutes(NOW, -20)],
-      [receptionIds[0], 'PATIENT_REGISTERED', 'PATIENT', 'PT-000001', 'Registered demo patient Aarav Sharma (fictional)', null, '127.0.0.1', addMinutes(checkInOf(todayEntryTimes, '0:0'), -15)],
-      [receptionIds[0], 'APPOINTMENT_BOOKED', 'APPOINTMENT', 'APT-000001', 'Booked a demo appointment (fictional)', null, '127.0.0.1', addDays(NOW, -2)],
-      [receptionIds[0], 'QUEUE_CHECKED_IN', 'QUEUE_ENTRY', criticalCard?.tokenId ?? null, 'Checked in patient and generated token (fictional demo)', null, '127.0.0.1', addMinutes(todayEntryTimes.get('0:5').checkIn, 1)],
-      [nurseIds[1], 'PRIORITY_ESCALATED', 'QUEUE_ENTRY', criticalCard?.tokenId ?? null, 'Routine -> Critical: suspected acute coronary syndrome (fictional demo)', { from: 1, to: 5 }, '127.0.0.1', addMinutes(todayEntryTimes.get('0:5').checkIn, 4)],
-      [nurseIds[0], 'PRIORITY_ESCALATED', 'QUEUE_ENTRY', todayEntryTimes.get('0:1').tokenId, 'Routine -> High: crushing chest discomfort (fictional demo)', { from: 1, to: 4 }, '127.0.0.1', addMinutes(todayEntryTimes.get('0:1').checkIn, 5)],
-      [doctorUserIds[0], 'PATIENT_CALLED', 'QUEUE_ENTRY', todayEntryTimes.get('0:0').tokenId, 'Called next patient to consultation room A-201 (fictional demo)', null, '127.0.0.1', at(TODAY_STR, '09:02')],
-      [doctorUserIds[0], 'CONSULTATION_STARTED', 'QUEUE_ENTRY', todayEntryTimes.get('0:0').tokenId, 'Consultation started (fictional demo)', null, '127.0.0.1', at(TODAY_STR, '09:05')],
-      [adminId, 'SETTINGS_UPDATED', 'APP_SETTING', 'hospital_name', 'Updated hospital display name (fictional demo)', { old: 'MediQueue', new: 'MediQueue Demo Hospital' }, '127.0.0.1', addDays(NOW, -3)],
-    ];
-    for (const [userId, action, entityType, entityId, description, meta, ip, when] of auditRows) {
-      await q(
-        `INSERT INTO audit_logs (user_id, action, entity_type, entity_id, description, metadata, ip_address, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [userId, action, entityType, entityId, description, meta ? JSON.stringify(meta) : null, ip, dt(when)]
-      );
-    }
-
-    function checkInOf(map, key) {
-      return map.get(key)?.checkIn ?? NOW;
-    }
-
-    // ---- 12. Settings and persistent sequence counters ----
+    // 10. Settings & Sequence Counter
     const settings = [
-      ['hospital_name', 'MediQueue Demo Hospital', 'Display name shown on the dashboard and public token display'],
-      ['hospital_tagline', 'Priority-based outpatient queueing (academic prototype)', 'Short descriptive line'],
-      ['prototype_notice', 'Academic prototype with fictional data. Not for clinical use.', 'Disclaimer shown across the application'],
-      ['token_display_refresh_seconds', '10', 'Polling interval for public displays when sockets are unavailable'],
+      ['hospital_name', 'MediQueue Demo Hospital', 'Display name shown across homepage and portals'],
+      ['hospital_tagline', 'Priority-based outpatient queueing powered by C++17', 'Short tagline'],
+      ['hospital_phone', '+1 (800) 555-0190', 'Main hospital reception contact number'],
+      ['hospital_emergency_phone', '+1 (800) 555-0199', '24/7 emergency contact number'],
+      ['hospital_email', 'contact@mediqueue.example', 'Support email address'],
+      ['hospital_address', '42 Wellness Avenue, Medical District', 'Campus street address'],
+      ['hospital_hours', 'Mon - Sat: 8:00 AM - 8:00 PM (Emergency 24/7)', 'Outpatient visiting hours'],
+      ['prototype_notice', 'Academic prototype with fictional data only. Not for real clinical use.', 'Disclaimer shown across pages'],
+      ['token_display_refresh_seconds', '10', 'Fallback polling interval for public display'],
       ['default_slot_minutes', '15', 'Default appointment slot length'],
-      ['demo_mode', 'true', 'Marks the instance as an academic demonstration'],
+      ['demo_mode', 'true', 'Academic demonstration marker'],
     ];
-    for (const [key, value, description] of settings) {
+    for (const [k, v, desc] of settings) {
       await q(
         'INSERT INTO app_settings (setting_key, setting_value, description, updated_by) VALUES (?, ?, ?, ?)',
-        [key, value, description, adminId]
+        [k, v, desc, adminId]
       );
     }
     await q('INSERT INTO sequence_counters (name, current_value) VALUES (?, ?)', ['ARRIVAL_SEQUENCE', arrivalSeq]);
 
     await conn.commit();
-
-    // ---- 13. Summary ----
-    const [counts] = await conn.query(`
-      SELECT
-        (SELECT COUNT(*) FROM roles) AS roles,
-        (SELECT COUNT(*) FROM users) AS users,
-        (SELECT COUNT(*) FROM doctors) AS doctors,
-        (SELECT COUNT(*) FROM departments) AS departments,
-        (SELECT COUNT(*) FROM patients) AS patients,
-        (SELECT COUNT(*) FROM doctor_schedules) AS doctor_schedules,
-        (SELECT COUNT(*) FROM appointments) AS appointments,
-        (SELECT COUNT(*) FROM visits) AS visits,
-        (SELECT COUNT(*) FROM queue_entries) AS queue_entries,
-        (SELECT COUNT(*) FROM queue_entries WHERE status = 'WAITING') AS waiting_now,
-        (SELECT COUNT(*) FROM priority_change_history) AS priority_changes,
-        (SELECT COUNT(*) FROM medical_records) AS medical_records,
-        (SELECT COUNT(*) FROM notifications) AS notifications,
-        (SELECT COUNT(*) FROM audit_logs) AS audit_logs
-    `);
-    console.log('[db:seed] Done. Row counts:');
-    console.table(counts[0]);
-    if (process.env.SHOW_SEED_DEMO_ACCOUNTS === '1') {
-      console.log(`[db:seed] Demo login (fictional accounts): admin@mediqueue.test / reception1@mediqueue.test / arjun.mehta@mediqueue.test`);
-      console.log(`[db:seed] Demo password source: SEED_DEMO_PASSWORD in .env (default "${DEMO_PASSWORD}"). Stored only as bcrypt hashes.`);
-    } else {
-      console.log(`[db:seed] Seeded ${counts[0].users} staff accounts and ${counts[0].patients} fictional patients.`);
-      console.log(`[db:seed] Demo account e-mail addresses are in the users table. Set SHOW_SEED_DEMO_ACCOUNTS=1 to reprint them.`);
-    }
+    console.log('[db:seed] Complete. Seeded 2 roles (ADMIN, PATIENT), 1 admin, 5 patient logins, 12 detached doctors, 6 departments, 30 patients.');
   } catch (err) {
     try { await conn.rollback(); } catch { /* ignore */ }
     console.error(`[db:seed] FAILED: ${explainError(err)}`);
-    if (err && err.sql) console.error(`[db:seed] SQL: ${err.sql}`);
     process.exitCode = 1;
   } finally {
     await conn.end().catch(() => {});

@@ -28,9 +28,21 @@ export async function resolveRange({ dateFrom, dateTo } = {}) {
 }
 
 export async function getOverview() {
-  const data = await analyticsRepo.overview();
+  const [data, recentActivity] = await Promise.all([
+    analyticsRepo.overview(),
+    analyticsRepo.recentActivity(12),
+  ]);
   return {
     ...data,
+    recentActivity: recentActivity.map((r) => ({
+      id: Number(r.id),
+      action: r.action,
+      entityType: r.entity_type,
+      entityId: r.entity_id,
+      description: r.description,
+      userName: r.user_name ?? 'System',
+      createdAt: r.created_at,
+    })),
     waitingTimeDefinition: WAITING_TIME_DEFINITION,
     generatedAt: new Date().toISOString(),
   };

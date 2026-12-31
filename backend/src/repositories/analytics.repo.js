@@ -21,9 +21,16 @@ export async function overview() {
        (SELECT COUNT(*) FROM queue_entries
          WHERE status = 'COMPLETED' AND completion_time >= CURDATE() AND completion_time < DATE_ADD(CURDATE(), INTERVAL 1 DAY)) AS completedToday,
        (SELECT COUNT(*) FROM appointments
-         WHERE appointment_date = CURDATE() AND status IN ('BOOKED','CHECKED_IN')) AS appointmentsToday,
-       (SELECT COUNT(*) FROM doctors d JOIN users u ON u.id = d.user_id
-         WHERE d.is_available = 1 AND u.is_active = 1) AS availableDoctors,
+         WHERE appointment_date = CURDATE() AND status IN ('PENDING','BOOKED','CHECKED_IN')) AS appointmentsToday,
+       (SELECT COUNT(*) FROM appointments
+         WHERE status IN ('PENDING','BOOKED','CHECKED_IN') AND appointment_date >= CURDATE()) AS activeAppointments,
+       (SELECT COUNT(*) FROM appointments WHERE status = 'PENDING') AS pendingAppointments,
+       (SELECT COUNT(*) FROM queue_entries
+         WHERE priority_level >= 4 AND status IN ('WAITING','CALLED','IN_CONSULTATION')) AS emergencyActive,
+       (SELECT COUNT(*) FROM queue_entries
+         WHERE priority_level = 5 AND status = 'WAITING') AS criticalWaiting,
+       (SELECT COUNT(*) FROM doctors d
+         WHERE d.is_available = 1 AND d.is_active = 1) AS availableDoctors,
        (SELECT COUNT(*) FROM departments WHERE is_active = 1) AS activeDepartments,
        (SELECT ROUND(AVG(TIMESTAMPDIFF(SECOND, check_in_time, called_time)) / 60, 2)
           FROM queue_entries
@@ -43,6 +50,10 @@ export async function overview() {
     inConsultationNow: toNumber(r.inConsultationNow),
     completedToday: toNumber(r.completedToday),
     appointmentsToday: toNumber(r.appointmentsToday),
+    activeAppointments: toNumber(r.activeAppointments),
+    pendingAppointments: toNumber(r.pendingAppointments),
+    emergencyActive: toNumber(r.emergencyActive),
+    criticalWaiting: toNumber(r.criticalWaiting),
     availableDoctors: toNumber(r.availableDoctors),
     activeDepartments: toNumber(r.activeDepartments),
     avgWaitMinutesToday: toNullableNumber(r.avgWaitMinutesToday),
@@ -133,18 +144,18 @@ export async function appointmentTrends(days) {
 
 export async function doctorWorkload() {
   const rows = await query(
-    `SELECT doc.id, u.full_name, dep.code AS department_code, dep.name AS department_name, doc.is_available,
+    `SELECT doc.id, doc.full_name, dep.code AS department_code, dep.name AS department_name, doc.is_available, doc.is_active,
             (SELECT COUNT(*) FROM queue_entries q
               WHERE q.assigned_doctor_id = doc.id AND q.status = 'COMPLETED'
                 AND q.completion_time >= CURDATE() AND q.completion_time < DATE_ADD(CURDATE(), INTERVAL 1 DAY)) AS completedToday,
             (SELECT COUNT(*) FROM queue_entries q
               WHERE q.assigned_doctor_id = doc.id AND q.status IN ('CALLED','IN_CONSULTATION')) AS activeNow,
             (SELECT COUNT(*) FROM appointments a
-              WHERE a.doctor_id = doc.id AND a.appointment_date = CURDATE() AND a.status IN ('BOOKED','CHECKED_IN')) AS appointmentsToday
+              WHERE a.doctor_id = doc.id AND a.appointment_date = CURDATE() AND a.status IN ('PENDING','BOOKED','CHECKED_IN')) AS appointmentsToday
        FROM doctors doc
-       JOIN users u ON u.id = doc.user_id
        JOIN departments dep ON dep.id = doc.department_id
-      ORDER BY completedToday DESC, activeNow DESC, u.full_name ASC`
+      WHERE doc.is_active = 1
+      ORDER BY completedToday DESC, activeNow DESC, doc.full_name ASC`
   );
   return rows.map((r) => ({
     doctorId: Number(r.id),
@@ -156,4 +167,15 @@ export async function doctorWorkload() {
     activeNow: toNumber(r.activeNow),
     appointmentsToday: toNumber(r.appointmentsToday),
   }));
+}
+
+export async function recentActivity(limit = 10) {
+  return query(
+    `SELECT a.id, a.action, a.entity_type, a.entity_id, a.description, a.created_at,
+            u.full_name AS user_name
+       FROM audit_logs a
+       LEFT JOIN users u ON u.id = a.user_id
+      ORDER BY a.created_at DESC, a.id DESC
+      LIMIT ${Number(limit)}`
+  );
 }

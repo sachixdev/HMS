@@ -31,8 +31,8 @@ export async function getVisit(id, actor) {
   const row = await visitRepo.findById(id);
   if (!row) throw new ApiError(404, 'NOT_FOUND', 'Visit was not found.');
   const entries = await visitRepo.entriesByVisit(id);
-  const isClinical = ['DOCTOR', 'NURSE'].includes(actor?.role);
-  const records = isClinical ? await visitRepo.recordsByVisit(id) : [];
+  const isAdmin = actor?.role === 'ADMIN';
+  const records = isAdmin ? await visitRepo.recordsByVisit(id) : [];
   return {
     ...mapVisit(row),
     queueEntries: entries.map((e) => ({
@@ -55,7 +55,7 @@ export async function getVisit(id, actor) {
       assignedDoctorName: e.assigned_doctor_name ?? null,
       waitMinutes: diffMinutes(e.check_in_time, e.called_time ?? null),
     })),
-    records: isClinical
+    records: isAdmin
       ? records.map((r) => ({
           id: Number(r.id),
           recordType: r.record_type,
@@ -64,7 +64,7 @@ export async function getVisit(id, actor) {
           updatedAt: r.updated_at,
         }))
       : undefined,
-    recordsRestricted: !isClinical,
+    recordsRestricted: !isAdmin,
   };
 }
 

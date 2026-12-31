@@ -64,12 +64,11 @@ export async function entriesByVisit(visitId) {
             d.code AS department_code, d.name AS department_name, q.priority_level,
             pl.name AS priority_name, q.status, q.arrival_sequence, q.check_in_time, q.called_time,
             q.consultation_start_time, q.completion_time, q.assigned_doctor_id,
-            du.full_name AS assigned_doctor_name
+            doc.full_name AS assigned_doctor_name
        FROM queue_entries q
        JOIN departments d ON d.id = q.department_id
        JOIN priority_levels pl ON pl.level = q.priority_level
        LEFT JOIN doctors doc ON doc.id = q.assigned_doctor_id
-       LEFT JOIN users du ON du.id = doc.user_id
       WHERE q.visit_id = ?
       ORDER BY q.check_in_time ASC, q.id ASC`,
     [visitId]

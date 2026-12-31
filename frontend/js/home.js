@@ -1,170 +1,128 @@
-// MediQueue Home Page interactions — strict CSP safe (no inline scripts/styles).
+// Public homepage — loads live hospital info, departments, and available doctors from MySQL APIs.
+const esc = (v) => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-const header = document.getElementById('site-header');
-const toTop = document.getElementById('back-to-top');
-const navLinks = [...document.querySelectorAll('.mqh-nav-links .nav-link')];
-const sections = navLinks
-  .map((link) => {
-    const id = link.getAttribute('href');
-    return id && id.startsWith('#') ? document.querySelector(id) : null;
-  })
-  .filter(Boolean);
+document.getElementById('footer-year').textContent = String(new Date().getFullYear());
 
-// Sticky header shadow & back-to-top visibility
-function onScroll() {
-  const y = window.scrollY;
-  if (header) header.classList.toggle('scrolled', y > 16);
-  if (toTop) toTop.classList.toggle('show', y > 420);
-
-  let activeId = '#home';
-  for (const section of sections) {
-    if (y >= section.offsetTop - 140) activeId = `#${section.id}`;
-  }
-  for (const link of navLinks) {
-    link.classList.toggle('active', link.getAttribute('href') === activeId);
-  }
+// Theme toggle (light/dark, sessionStorage only)
+const themeBtn = document.getElementById('home-theme-toggle');
+function syncThemeIcon() {
+  const dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+  if (themeBtn) themeBtn.querySelector('i').className = dark ? 'bi bi-sun' : 'bi bi-moon-stars';
 }
-window.addEventListener('scroll', onScroll, { passive: true });
-onScroll();
-
-if (toTop) {
-  toTop.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+syncThemeIcon();
+if (themeBtn) {
+  themeBtn.addEventListener('click', () => {
+    const next = document.documentElement.getAttribute('data-bs-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-bs-theme', next);
+    try { window.sessionStorage.setItem('mq-theme', next); } catch { /* ignore */ }
+    syncThemeIcon();
   });
 }
 
-// Close mobile navbar after tapping a link
-const mainNav = document.getElementById('mainNav');
-if (mainNav) {
-  for (const link of mainNav.querySelectorAll('a')) {
-    link.addEventListener('click', () => {
-      if (mainNav.classList.contains('show') && window.bootstrap?.Collapse) {
-        window.bootstrap.Collapse.getOrCreateInstance(mainNav).hide();
-      }
-    });
+let allDoctors = [];
+
+function renderDoctors(filterDeptId = '') {
+  const container = document.getElementById('home-doctors');
+  if (!container) return;
+  const list = filterDeptId
+    ? allDoctors.filter((d) => String(d.departmentId) === String(filterDeptId))
+    : allDoctors;
+  if (list.length === 0) {
+    container.innerHTML = '<div class="col-12"><div class="mq-empty">No doctors are listed for this filter yet.</div></div>';
+    return;
   }
+  container.innerHTML = list.slice(0, 12).map((d) => {
+    const sched = (d.schedules || []).slice(0, 2).map((s) => `${DAYS[s.dayOfWeek]} ${s.startTime}–${s.endTime}`).join(' · ');
+    return `<div class="col-md-6 col-lg-4">
+      <article class="mq-card mq-card-body h-100">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <h3 class="h6 fw-bold mb-0">${esc(d.fullName)}</h3>
+            <div class="small text-body-secondary">${esc(d.specialization)}</div>
+          </div>
+          <span class="badge ${d.isAvailable ? 'text-bg-success' : 'text-bg-secondary'}">${d.isAvailable ? 'Available' : 'Unavailable'}</span>
+        </div>
+        <div class="small text-body-secondary mb-2">
+          <i class="bi bi-hospital me-1" aria-hidden="true"></i>${esc(d.departmentName)}
+          ${d.roomNumber ? ` · Room ${esc(d.roomNumber)}` : ''}
+        </div>
+        ${sched ? `<div class="small text-body-secondary mb-3"><i class="bi bi-clock me-1" aria-hidden="true"></i>${esc(sched)}</div>` : ''}
+        <a href="/register.html" class="btn btn-outline-primary btn-sm">Request Appointment</a>
+      </article>
+    </div>`;
+  }).join('');
 }
 
-// Scroll reveal animations
-const revealEls = document.querySelectorAll('.mqh-reveal');
-if ('IntersectionObserver' in window) {
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('visible');
-          observer.unobserve(entry.target);
-        }
-      }
-    },
-    { threshold: 0.14, rootMargin: '0px 0px -30px 0px' }
-  );
-  for (const el of revealEls) observer.observe(el);
-} else {
-  for (const el of revealEls) el.classList.add('visible');
-}
-
-// Subtle stat counter animation
-const counters = document.querySelectorAll('.mqh-count');
-if (counters.length > 0 && 'IntersectionObserver' in window) {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const counterObserver = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        const el = entry.target;
-        const target = Number(el.dataset.target || 0);
-        const suffix = el.dataset.suffix || '';
-        counterObserver.unobserve(el);
-        if (reduced || !Number.isFinite(target) || target <= 0) {
-          el.textContent = `${target}${suffix}`;
-          continue;
-        }
-        const duration = 700;
-        const start = performance.now();
-        const step = (now) => {
-          const t = Math.min(1, (now - start) / duration);
-          const eased = 1 - Math.pow(1 - t, 3);
-          el.textContent = `${Math.round(target * eased)}${suffix}`;
-          if (t < 1) requestAnimationFrame(step);
-        };
-        requestAnimationFrame(step);
-      }
-    },
-    { threshold: 0.6 }
-  );
-  for (const el of counters) counterObserver.observe(el);
-}
-
-// Current year in footer
-const yearEl = document.getElementById('current-year');
-if (yearEl) yearEl.textContent = String(new Date().getFullYear());
-
-// Quiet live engine health check (cookie-free, no-store)
-(async () => {
-  const dot = document.getElementById('footer-engine-dot');
-  const text = document.getElementById('footer-engine-text');
-  const heroText = document.getElementById('hero-status-text');
+async function loadPublicData() {
   try {
-    const res = await fetch('/api/health/engine', {
-      headers: { Accept: 'application/json' },
-      credentials: 'omit',
-      cache: 'no-store',
-    });
-    const body = await res.json().catch(() => null);
-    const state = body?.data?.state;
-    if (res.ok && state === 'ready') {
-      if (text) text.textContent = 'Scheduling engine online';
-      if (heroText) heroText.textContent = 'Live C++17 Priority Engine • Online';
+    const [infoRes, deptRes, docRes, engRes] = await Promise.allSettled([
+      fetch('/api/public/info', { cache: 'no-store' }).then((r) => r.json()),
+      fetch('/api/public/departments', { cache: 'no-store' }).then((r) => r.json()),
+      fetch('/api/public/doctors', { cache: 'no-store' }).then((r) => r.json()),
+      fetch('/api/health/engine', { cache: 'no-store' }).then((r) => r.json()),
+    ]);
+
+    if (infoRes.status === 'fulfilled' && infoRes.value?.success) {
+      const info = infoRes.value.data;
+      const set = (id, val) => { const el = document.getElementById(id); if (el && val) el.textContent = val; };
+      set('nav-hospital-name', info.hospitalName);
+      set('footer-hospital-name', info.hospitalName);
+      set('hero-tagline', info.hospitalTagline);
+      set('emergency-phone-inline', info.emergencyPhone);
+      set('contact-emergency', info.emergencyPhone);
+      set('contact-phone', info.hospitalPhone);
+      set('contact-email', info.hospitalEmail);
+      set('contact-address', info.hospitalAddress);
+      set('contact-hours', info.hospitalHours);
+    }
+
+    if (engRes.status === 'fulfilled' && engRes.value?.data?.state === 'ready') {
+      const el = document.getElementById('hero-engine-label');
+      if (el) el.textContent = 'Live C++17 Priority Queue Engine • Online';
+    }
+
+    if (deptRes.status === 'fulfilled' && deptRes.value?.success) {
+      const depts = deptRes.value.data.departments || [];
+      document.getElementById('stat-departments').textContent = String(depts.length);
+      const wrap = document.getElementById('home-departments');
+      const filter = document.getElementById('home-dept-filter');
+      if (filter) {
+        filter.innerHTML = '<option value="">All departments</option>' + depts.map((d) => `<option value="${d.id}">${esc(d.name)}</option>`).join('');
+        filter.addEventListener('change', () => renderDoctors(filter.value));
+      }
+      if (depts.length === 0) {
+        wrap.innerHTML = '<div class="col-12"><div class="mq-empty">No active departments are published yet.</div></div>';
+      } else {
+        wrap.innerHTML = depts.map((d) => `<div class="col-md-6 col-lg-4">
+          <div class="mq-card mq-card-body h-100 mq-dept-card-bar">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+              <h3 class="h6 fw-bold mb-0">${esc(d.name)}</h3>
+              <span class="badge text-bg-light border">${esc(d.code)}</span>
+            </div>
+            <p class="small text-body-secondary mb-3">${esc(d.description || 'Specialized outpatient department with live priority queue tracking.')}</p>
+            <div class="d-flex justify-content-between small text-body-secondary">
+              <span><i class="bi bi-person-badge me-1" aria-hidden="true"></i>${d.availableDoctorCount} available doctor${d.availableDoctorCount === 1 ? '' : 's'}</span>
+              <span><i class="bi bi-people me-1" aria-hidden="true"></i>${d.waitingCount} waiting</span>
+            </div>
+          </div>
+        </div>`).join('');
+      }
     } else {
-      if (dot) dot.classList.add('is-offline');
-      if (text) text.textContent = 'Scheduling engine starting…';
-    }
-  } catch {
-    if (dot) dot.classList.add('is-offline');
-    if (text) text.textContent = 'Engine status unavailable';
-  }
-})();
-
-// Quiet live active department count (public, cookie-free, no-store)
-(async () => {
-  const deptEl = document.getElementById('live-dept-count');
-  if (!deptEl) return;
-  try {
-    const res = await fetch('/api/public/departments', {
-      headers: { Accept: 'application/json' },
-      credentials: 'omit',
-      cache: 'no-store',
-    });
-    const body = await res.json().catch(() => null);
-    const count = body?.data?.departments?.length;
-    if (res.ok && Number.isFinite(count) && count > 0) deptEl.textContent = String(count);
-    else deptEl.textContent = '6+';
-  } catch {
-    deptEl.textContent = '6+';
-  }
-})();
-
-// Contact form validation + confirmation message (no patient data sent)
-const contactForm = document.getElementById('contact-form');
-const feedback = document.getElementById('contact-feedback');
-if (contactForm && feedback) {
-  contactForm.addEventListener('submit', (event) => {
-    event.preventDefault();
-    const name = document.getElementById('contact-name').value.trim();
-    const email = document.getElementById('contact-email').value.trim();
-    const subject = document.getElementById('contact-subject').value;
-    const message = document.getElementById('contact-message').value.trim();
-
-    feedback.classList.remove('d-none', 'alert-success', 'alert-danger');
-    if (!name || !email || !email.includes('@') || !subject || message.length < 5) {
-      feedback.classList.add('alert-danger');
-      feedback.textContent = 'Please fill in your name, a valid email address, a topic, and a short message.';
-      return;
+      document.getElementById('home-departments').innerHTML = '<div class="col-12"><div class="mq-empty">Department list is temporarily unavailable.</div></div>';
     }
 
-    feedback.classList.add('alert-success');
-    feedback.textContent = `Thank you, ${name}. Your inquiry has been recorded for our demo help desk.`;
-    contactForm.reset();
-  });
+    if (docRes.status === 'fulfilled' && docRes.value?.success) {
+      allDoctors = docRes.value.data.doctors || [];
+      const availCount = allDoctors.filter((d) => d.isAvailable).length;
+      document.getElementById('stat-doctors').textContent = String(availCount);
+      renderDoctors();
+    } else {
+      document.getElementById('home-doctors').innerHTML = '<div class="col-12"><div class="mq-empty">Doctor directory is temporarily unavailable.</div></div>';
+    }
+  } catch {
+    /* keep static fallback visible */
+  }
 }
+
+loadPublicData();

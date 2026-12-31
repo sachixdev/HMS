@@ -1,10 +1,4 @@
-// Real-time publishing helpers. Events are broadcast only after the database
-// transaction has committed and the C++ heap has been synchronised.
-//
-// Staff payloads contain token and patient display data and go only to staff-only
-// rooms. Public payloads are sanitised separately and go to `public:display`.
-// When Socket.IO is not attached (unit/integration tests without a listening
-// server) every emit is a safe no-op.
+// Real-time publishing helpers. Broadcast only after DB commit + C++ heap sync.
 import { getIO, ROOMS } from '../realtime/socket.js';
 import { logger } from '../utils/logger.js';
 
@@ -18,46 +12,56 @@ function emit(room, event, payload) {
   }
 }
 
-/** Staff rooms that show one department queue: the department room (admins also watch every department). */
-function staffRooms(departmentId) {
+function adminRooms(departmentId) {
   return [ROOMS.department(departmentId)];
 }
 
-export function publishQueueUpdate(departmentId, staffPayload, publicPayload) {
-  for (const room of staffRooms(departmentId)) emit(room, 'queue:updated', staffPayload);
+export function publishQueueUpdate(departmentId, adminPayload, publicPayload) {
+  for (const room of adminRooms(departmentId)) emit(room, 'queue:updated', adminPayload);
   if (publicPayload) emit(ROOMS.PUBLIC, 'queue:updated', publicPayload);
 }
 
-export function publishQueueCalled(departmentId, staffPayload, publicPayload) {
-  for (const room of staffRooms(departmentId)) emit(room, 'queue:called', staffPayload);
+export function publishQueueCalled(departmentId, adminPayload, publicPayload, patientId = null) {
+  for (const room of adminRooms(departmentId)) emit(room, 'queue:called', adminPayload);
   if (publicPayload) emit(ROOMS.PUBLIC, 'queue:called', publicPayload);
+  if (patientId) emit(ROOMS.patient(patientId), 'patient:token-called', publicPayload);
 }
 
-export function publishPriorityChanged(departmentId, payload) {
-  for (const room of staffRooms(departmentId)) emit(room, 'queue:priority-changed', payload);
+export function publishPriorityChanged(departmentId, payload, patientId = null) {
+  for (const room of adminRooms(departmentId)) emit(room, 'queue:priority-changed', payload);
+  if (patientId) emit(ROOMS.patient(patientId), 'patient:queue-updated', { departmentId, priorityLevel: payload.priorityLevel });
 }
 
-export function publishEntryCompleted(departmentId, staffPayload, publicPayload) {
-  for (const room of staffRooms(departmentId)) emit(room, 'queue:entry-completed', staffPayload);
+export function publishEntryCompleted(departmentId, adminPayload, publicPayload, patientId = null) {
+  for (const room of adminRooms(departmentId)) emit(room, 'queue:entry-completed', adminPayload);
   if (publicPayload) emit(ROOMS.PUBLIC, 'queue:entry-completed', publicPayload);
+  if (patientId) emit(ROOMS.patient(patientId), 'patient:token-completed', publicPayload);
 }
 
-export function publishTransferred(fromDepartmentId, toDepartmentId, staffPayload, fromPublicPayload, toPublicPayload) {
-  for (const room of new Set([...staffRooms(fromDepartmentId), ...staffRooms(toDepartmentId)])) {
-    emit(room, 'queue:transferred', staffPayload);
+export function publishTransferred(fromDepartmentId, toDepartmentId, adminPayload, fromPublicPayload, toPublicPayload, patientId = null) {
+  for (const room of new Set([...adminRooms(fromDepartmentId), ...adminRooms(toDepartmentId)])) {
+    emit(room, 'queue:transferred', adminPayload);
   }
   if (fromPublicPayload) emit(ROOMS.PUBLIC, 'queue:updated', fromPublicPayload);
   if (toPublicPayload) emit(ROOMS.PUBLIC, 'queue:updated', toPublicPayload);
+  if (patientId) emit(ROOMS.patient(patientId), 'patient:queue-updated', { fromDepartmentId, toDepartmentId, newTokenId: adminPayload.newTokenId });
 }
 
-export function publishAppointmentUpdated(departmentId, payload) {
-  for (const room of staffRooms(departmentId)) emit(room, 'appointment:updated', payload);
-  emit(ROOMS.STAFF, 'appointment:updated', payload);
+export function publishAppointmentUpdated(departmentId, payload, patientId = null) {
+  if (departmentId) {
+    for (const room of adminRooms(departmentId)) emit(room, 'appointment:updated', payload);
+  }
   emit(ROOMS.ADMIN, 'appointment:updated', payload);
+  if (patientId) emit(ROOMS.patient(patientId), 'patient:appointment-updated', payload);
+}
+
+export function publishNotification({ userId = null, role = null, notification }) {
+  if (userId) emit(ROOMS.user(userId), 'notification:new', notification);
+  else if (role === 'ADMIN') emit(ROOMS.ADMIN, 'notification:new', notification);
+  else if (role === 'PATIENT') emit(ROOMS.PUBLIC, 'notification:broadcast', notification);
 }
 
 export function publishEngineStatus(state, detail = {}) {
   const payload = { state, at: new Date().toISOString(), ...detail };
-  emit(ROOMS.STAFF, 'engine:status', payload);
   emit(ROOMS.ADMIN, 'engine:status', payload);
 }

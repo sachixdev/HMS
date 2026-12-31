@@ -54,6 +54,11 @@ const authTokenTtlMs = toInt(process.env.AUTH_TOKEN_TTL_MS, 8 * 60 * 60 * 1000);
 if (!Number.isSafeInteger(authTokenTtlMs) || authTokenTtlMs <= 0) {
   throw new Error('AUTH_TOKEN_TTL_MS must be a positive safe integer.');
 }
+const sessionTtlMs = toInt(process.env.SESSION_TTL_MS, authTokenTtlMs);
+if (!Number.isSafeInteger(sessionTtlMs) || sessionTtlMs <= 0) {
+  throw new Error('SESSION_TTL_MS must be a positive safe integer.');
+}
+const cookieSecure = toBool(process.env.COOKIE_SECURE, isProduction);
 
 const defaultEngineBinary = process.platform === 'win32' ? 'cpp-engine/build/mediqueue_engine.exe' : 'cpp-engine/build/mediqueue_engine';
 
@@ -87,6 +92,13 @@ export const env = Object.freeze({
 
   authToken: Object.freeze({
     ttlMs: authTokenTtlMs,
+  }),
+
+  session: Object.freeze({
+    cookieName: 'mediqueue.sid',
+    ttlMs: sessionTtlMs,
+    secure: cookieSecure,
+    sameSite: 'Lax',
   }),
 
   bcryptRounds: toInt(process.env.BCRYPT_ROUNDS, 10),

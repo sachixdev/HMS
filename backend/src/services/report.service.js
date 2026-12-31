@@ -8,7 +8,7 @@ import * as auditService from './audit.service.js';
 
 const REPORTS = {
   patients: {
-    roles: ['ADMIN', 'RECEPTIONIST'],
+    roles: ['ADMIN'],
     columns: ['patient_code', 'full_name', 'date_of_birth', 'gender', 'phone', 'email', 'blood_group', 'registered_at'],
     async rows() {
       const rows = await reportRepo.patientsRows();
@@ -16,7 +16,7 @@ const REPORTS = {
     },
   },
   appointments: {
-    roles: ['ADMIN', 'RECEPTIONIST'],
+    roles: ['ADMIN'],
     columns: ['appointment_code', 'date', 'time', 'duration_minutes', 'status', 'patient_code', 'patient_name', 'doctor_name', 'department_code', 'reason'],
     async rows(range) {
       const rows = await reportRepo.appointmentsRows(range.dateFrom, range.dateTo);
@@ -27,7 +27,7 @@ const REPORTS = {
     },
   },
   'queue-history': {
-    roles: ['ADMIN', 'DOCTOR', 'RECEPTIONIST'],
+    roles: ['ADMIN'],
     columns: ['token_id', 'token_date', 'token_number', 'department_code', 'department_name', 'patient_code', 'patient_name', 'priority_level', 'priority_name', 'status', 'check_in_time', 'called_time', 'consultation_start_time', 'completion_time', 'wait_minutes', 'doctor_name'],
     async rows(range) {
       const rows = await reportRepo.queueHistoryRows(range.dateFrom, range.dateTo);
@@ -39,7 +39,7 @@ const REPORTS = {
     },
   },
   'analytics-summary': {
-    roles: ['ADMIN', 'DOCTOR'],
+    roles: ['ADMIN'],
     columns: ['department_code', 'department_name', 'total_entries', 'completed', 'still_active', 'avg_wait_minutes'],
     async rows(range) {
       const rows = await reportRepo.departmentSummaryRows(range.dateFrom, range.dateTo);
